@@ -45,7 +45,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[role=switch]:focu
 @media (max-width:900px){.lay{grid-template-columns:1fr}.stage{height:56vh;min-height:340px}}
 </style></head><body>
 <div class="wrap">
-<p class="kick">Rynaut · VRAM box · measured on a real 6 GB GPU</p>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><p class="kick" style="margin:0">Rynaut · VRAM box · measured on a real 6 GB GPU</p><nav aria-label="Related" style="display:flex;gap:10px;flex-wrap:wrap;font:700 12px ui-monospace,Consolas,monospace"><a href="../doctor/" style="text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:4px 8px">Log Doctor</a><a href="../table/" style="text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:4px 8px">Fit table</a><a href="../" style="text-decoration:none;border:1px solid var(--line);border-radius:3px;padding:4px 8px">KV calculator</a></nav></div>
 <h1>Watch a model <em>fill</em> your GPU.</h1>
 <p class="sub">The box is your usable GPU memory. Weights drop in first. Then the KV cache stacks up as the context grows. Whatever doesn't fit falls into shared system memory, where it runs much slower.</p>
 <div class="lay">

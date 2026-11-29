@@ -1,0 +1,375 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log Doctor</title>
+<meta name="description" content="Paste a llama.cpp log. Log Doctor tells you if the model fits your GPU, spilled into system memory, or ran out of memory, and gives the one best fix with predicted memory. Runs in your browser.">
+<link rel="canonical" href="https://rynaut.github.io/kv/doctor/">
+<script src="../../assets/counter.js" defer></script>
+<style>
+:root{--bg:#F3F3F0;--panel:#FBFBF9;--ink:#0B0B0C;--ink2:#46464A;--mute:#86868B;--line:#D9D9D4;--soft:#E7E7E2;--em:#047857;--embg:#E3F2EC;--emink:#FFFFFF;--hatch:#0B0B0C}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0B0B0C;--panel:#121214;--ink:#F2F2EF;--ink2:#B4B4B0;--mute:#77777B;--line:#2A2A2D;--soft:#1C1C1F;--em:#34D399;--embg:#0F2A21;--emink:#052E21;--hatch:#F2F2EF}}
+:root[data-theme=dark]{--bg:#0B0B0C;--panel:#121214;--ink:#F2F2EF;--ink2:#B4B4B0;--mute:#77777B;--line:#2A2A2D;--soft:#1C1C1F;--em:#34D399;--embg:#0F2A21;--emink:#052E21;--hatch:#F2F2EF}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.mono,dd,code,.mrow,textarea{font-family:ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,monospace;font-variant-numeric:tabular-nums}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.3px;font-size:15px;margin-right:auto}
+.logo{width:28px;height:28px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900;font-size:14px;border-radius:4px}
+.logo b{display:block;width:6px;height:6px;background:var(--em);position:relative;left:6px;top:-6px;border-radius:1px}
+.nav a{font-weight:700;font-size:12.5px;color:var(--ink2);text-decoration:none;margin-left:14px}.nav a:hover{color:var(--em)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,[role=switch]:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;cursor:pointer;user-select:none;border:0;background:transparent;color:var(--ink2);font:600 12.5px inherit}
+.sw .trk{position:relative;width:54px;height:28px;border:1.5px solid var(--ink);border-radius:3px;background:var(--panel);flex:none;transition:background .2s}
+.sw .th{position:absolute;top:3px;left:3px;width:19px;height:19px;background:var(--ink);border-radius:2px;transition:left .32s cubic-bezier(.3,1.5,.5,1),width .16s}
+.sw .trk::before,.sw .trk::after{position:absolute;top:50%;transform:translateY(-50%);font:800 9px/1 ui-monospace,Consolas,monospace}
+.sw .trk::before{content:"ON";left:6px;color:var(--emink);opacity:0}.sw .trk::after{content:"OFF";right:4px;color:var(--mute)}
+.sw[aria-checked=true] .trk{background:var(--em);border-color:var(--em)}.sw[aria-checked=true] .th{left:30px;background:var(--emink)}
+.sw[aria-checked=true] .trk::before{opacity:1}.sw[aria-checked=true] .trk::after{opacity:0}
+.sw:active .th{width:24px}
+main{max-width:1100px;margin:0 auto;padding:26px 16px 40px}
+.kick{font:700 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--em);margin:0 0 10px}
+h1{font-size:clamp(28px,4vw,46px);letter-spacing:-1.6px;line-height:1.02;margin:0 0 10px;font-weight:850;max-width:18ch}
+h1 em{font-style:normal;color:var(--em)}
+.sub{color:var(--ink2);margin:0 0 20px;max-width:760px}
+.drop{border:1.5px dashed var(--ink);border-radius:4px;background:var(--panel);padding:12px}
+.drop.over{border-style:solid;border-color:var(--em);background:var(--embg)}
+textarea{width:100%;min-height:170px;resize:vertical;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);padding:10px;font-size:12px;line-height:1.45}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.btn{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:4px;padding:9px 14px;font:700 13px inherit;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:var(--panel);color:var(--ink)}.btn.em{background:var(--em);border-color:var(--em);color:var(--emink)}
+.btn:hover{transform:translateY(-1px)}
+.hint{color:var(--mute);font-size:12px}
+.res{margin-top:22px}
+.verdict{display:inline-block;margin:0 0 12px;padding:8px 14px;border-radius:3px;font-weight:850;font-size:18px;letter-spacing:-.3px;border:1.5px solid var(--ink)}
+.v-fits{background:var(--em);border-color:var(--em);color:var(--emink)}.v-oom{background:var(--ink);color:var(--bg)}.v-spilled{border-style:dashed}.v-unknown{border-style:dotted;color:var(--mute)}
+.why{color:var(--ink2);margin:0 0 14px;max-width:760px}
+.stack{position:relative;height:38px;border:1.5px solid var(--ink);border-radius:3px;display:flex;margin:14px 0 6px;background:var(--bg)}
+.stack span{height:100%}.lim{position:absolute;top:-8px;bottom:-8px;border-left:2px solid var(--em)}
+.limlab{position:relative;height:16px;font:700 10.5px ui-monospace,Consolas,monospace;color:var(--em)}
+.keys{display:flex;gap:14px;flex-wrap:wrap;font:600 11px ui-monospace,Consolas,monospace;color:var(--mute);margin-bottom:14px}.keys i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:1px solid var(--ink)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+dl{display:grid;grid-template-columns:1fr auto;gap:0;margin:8px 0 14px;font-size:13px;border-top:1px solid var(--line)}dt,dd{padding:7px 0;border-bottom:1px solid var(--line)}dt{color:var(--ink2)}dd{margin:0;font-weight:700;text-align:right;font-size:12.5px}
+.callout{border:1px solid var(--line);border-radius:3px;padding:12px 14px;font-size:13px;margin:10px 0;background:var(--panel)}
+.callout.fix{border:1.5px solid var(--ink);border-left:6px solid var(--em);border-radius:0}
+.callout h2{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--em)}
+code{background:var(--soft);padding:2px 5px;border-radius:2px;font-size:12.5px}
+.ev{font-size:11.5px;color:var(--ink2);white-space:pre-wrap;word-break:break-all;margin:6px 0 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:3px;max-height:220px;overflow:auto}
+.cta{margin:18px 0 6px;padding:14px;border:1.5px solid var(--ink);border-radius:4px;background:var(--panel);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.cta p{margin:0;flex:1 1 280px;color:var(--ink2)}
+.cmp{overflow:auto;margin-top:14px;border:1px solid var(--ink);border-radius:4px;background:var(--panel)}
+.cmp table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.cmp th:first-child,.cmp td:first-child{border-left:0;color:var(--ink2);font-weight:600;white-space:nowrap}
+.cmp td.v{font-weight:800}.cmp td.v.f{color:var(--em)}.cmp td.v.o{background:var(--ink);color:var(--bg)}.cmp td.v.s{outline:1.5px dashed var(--ink);outline-offset:-3px}
+.pro{border:1.5px solid var(--em);border-radius:4px;padding:14px;margin-top:26px;background:var(--panel)}
+.pro h2{margin:0 0 6px;font-size:16px}
+.foot{margin-top:30px;color:var(--mute);font-size:12px;max-width:900px;border-top:1px solid var(--line);padding-top:14px}a{color:inherit}
+.hide{display:none!important}
+@media (max-width:760px){.top{position:static}.cols{grid-template-columns:1fr}.brand{width:100%}h1{max-width:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{.top,.drop,.acts,.cta,.foot,.noprint,#privacy-line,.pro .btn{display:none!important}body{background:#fff;color:#000}.res,.cmp,.callout{break-inside:avoid}.printonly{display:block!important}}
+.printonly{display:none}
+</style></head><body>
+<div class="top"><div class="bar">
+ <div class="brand"><div class="logo">R</div>Log Doctor<span id="probadge" class="hide mono" style="font-size:11px;color:var(--em)">PRO · offline</span></div>
+ <nav class="nav"><a href="../table/">Fit table</a><a href="../box/">3D box</a><a href="../">KV calculator</a></nav>
+ <button class="sw" id="theme" type="button" role="switch" aria-checked="false"><span class="trk"><span class="th"></span></span>Dark</button>
+</div></div>
+<main>
+<p class="kick">Rynaut · measured on a real 6 GB GPU</p>
+<h1>Paste your llama.cpp log. <em>See</em> why it spilled.</h1>
+<p class="sub">Paste the stderr of <code>llama-cli</code>, <code>llama-server</code> or <code>llama-completion</code> from start to exit, or drop the .txt file. You get a verdict (fits, spilled, out of memory), where the memory went, and the one best fix with the memory it predicts.</p>
+
+<div class="drop" id="drop">
+ <textarea id="log" spellcheck="false" aria-label="llama.cpp log" placeholder="Paste the llama.cpp log here, or drop a .txt file on this box…"></textarea>
+ <div class="acts">
+  <button class="btn" id="go" type="button">Diagnose</button>
+  <button class="btn ghost" id="sample" type="button">Try a real example</button>
+  <label class="btn ghost" for="file" style="cursor:pointer">Open .txt</label><input id="file" type="file" accept=".txt,.log,text/plain" class="hide">
+  <button class="btn ghost" id="clear" type="button">Clear</button>
+  <span class="hint">The memory line prints when llama.cpp exits, so paste the whole log.</span>
+ </div>
+</div>
+
+<div id="pro-ui" class="hide pro">
+ <h2>Compare logs (Pro)</h2>
+ <p class="hint" style="margin:0 0 10px">Drop up to 6 log files (or press Add logs). Each is parsed in your browser; nothing is uploaded, and this file works offline.</p>
+ <div class="acts" style="margin-top:0"><label class="btn ghost" for="files" style="cursor:pointer">Add logs</label><input id="files" type="file" multiple accept=".txt,.log,text/plain" class="hide"><button class="btn ghost" id="cmpclear" type="button">Clear compare</button><button class="btn em" id="printbtn" type="button">Print summary</button></div>
+ <div id="cmp"></div>
+</div>
+
+<section class="res hide" id="res" aria-live="polite"></section>
+
+<div class="cta" id="cta"><p><b>Want the measured numbers behind this?</b> 30 cells and 10 control runs on a 6 GB laptop GPU: the table, the CSVs, the scripts and the raw logs.</p><a class="btn em" id="packlink" href="https://rynaut.gumroad.com/l/will-it-fit-6gb?utm_source=site&amp;utm_medium=doctor&amp;utm_campaign=fitpack" rel="noopener">Get the measured data + scripts</a></div>
+
+<div id="pro-teaser" class="foot" style="margin-top:14px">Need to compare several runs side by side, work offline or print a summary? <b>Log Doctor Pro</b> ships in the Pro and Team tiers of the Fit Pack.</div>
+
+<p id="privacy-line" style="max-width:760px;margin:22px auto 28px;padding:0 16px;font-size:13px;line-height:1.5;opacity:.75;text-align:center">Privacy: this page runs in your browser and your inputs are never sent anywhere. It counts visits and tool runs by name only: no cookies, no fingerprinting, no sensor or location reads, and nothing is counted if your browser sends Do Not Track.</p>
+<p class="foot">How it decides. <b>Out of memory</b>: the log contains an allocation failure. <b>Spilled</b>: the end-of-run memory line shows buffers larger than the device, or a negative "unaccounted" figure; the run finished, but the overflow lives in shared system memory and is slow (we measured 9.15× slower on a 6 GB laptop GPU). <b>Fits</b>: buffers inside the device with positive unaccounted. Predicted memory = model + KV + compute buffers from your log; the KV cost per token is the KV buffer divided by <code>n_ctx</code>; q8_0 KV is 34/64 of f16 (arithmetic from the block layout, matched by our measurements within about 3 %). The compute buffer is held at the size in your log (it shrinks a little with smaller contexts, so the prediction errs safe). The budget is the VRAM free at load when the log says so, and fixes must fit inside 97 % of it. Layer offload estimates assume equal-sized layers. By Rynaut · rynaut.github.io/kv/doctor/</p>
+</main>
+
+<script id="doctor-core">
+(function(root){
+"use strict";
+var KV_Q8_RATIO=34/64;          /* q8_0 block: 34 bytes per 32 values; f16: 64 bytes */
+var SAFETY=0.97;               /* fix predictions must fit inside 97 % of the budget */
+var ASSUMED_COMPUTE=450;        /* MiB, used only when the log has no compute figure: largest compute buffer in our 30-cell matrix was 446 MiB */
+var ASSUMED_OTHER_USE=1024;     /* MiB, used only when the log has no free-at-load figure: measured other use on the 6 GB laptop was 989 MiB */
+var BOX_IDS=["Qwen/Qwen3-0.6B","Qwen/Qwen2.5-1.5B-Instruct","Qwen/Qwen3-1.7B","Qwen/Qwen2.5-3B","Qwen/Qwen3-4B","openbmb/MiniCPM3-4B","Qwen/Qwen2.5-7B-Instruct","mistralai/Mistral-7B-v0.3","Qwen/Qwen3-8B","meta-llama/Llama-3.1-8B-Instruct","ibm-granite/granite-3.1-8b-base","mistralai/Mistral-Nemo-Base-2407","Qwen/Qwen3-14B","microsoft/phi-4","Qwen/Qwen3-30B-A3B","Qwen/Qwen2.5-32B"];
+
+function sanitize(s){
+  s=String(s==null?"":s);
+  s=s.replace(/([\\\/])(Users|home)[\\\/][^\\\/\r\n'"|]+/gi,function(m,sep,u){return sep+u+sep+"<user>"});
+  s=s.replace(/\b[A-Za-z]:[\\\/][^\r\n'"|]*?([^\\\/\r\n'"|]+\.(?:gguf|bin|exe|dll|txt|log|json))/gi,function(m,b){return "<path>\\"+b});
+  s=s.replace(/\b[A-Za-z]:[\\\/](?:[^\\\/\s'"|)]+[\\\/])+([^\\\/\s'"|)]*)/g,function(m,b){return "<path>\\"+b});
+  s=s.replace(/\\\\[^\\\s'"|]+\\(?:[^\\\s'"|)]+\\)*([^\\\s'"|)]*)/g,function(m,b){return "<path>\\"+b});
+  s=s.replace(/(^|[\s'"(=])\/(?:[^\/\s'"|)]+\/)+([^\/\s'"|)]+\.(?:gguf|bin|txt|log|json))/g,function(m,p,b){return p+"<path>/"+b});
+  return s;
+}
+function num(x){return x==null?null:parseFloat(x)}
+function pick(re,t){var m=re.exec(t);return m}
+function lastMatch(re,t){var m,last=null;re.lastIndex=0;while((m=re.exec(t))){last=m;if(m.index===re.lastIndex)re.lastIndex++}return last}
+
+function parseLog(raw){
+  var text=String(raw==null?"":raw).replace(/\x1b\[[0-9;]*m/g,"");
+  var p={ok:false,lines:text?text.split(/\r?\n/).length:0,device:null,deviceTotalMiB:null,freeAtLoadMiB:null,
+    modelMiB:null,kvMiB:null,computeMiB:null,unaccountedMiB:null,selfMiB:null,freeAfterMiB:null,breakdown:false,
+    nCtx:null,nCtxTrain:null,typeK:null,typeV:null,kvLayers:null,offloaded:null,offloadTotal:null,flashAttn:null,build:null,modelFile:null,
+    failures:[],failStage:null,failMiB:null,evidence:[],notes:[]};
+  if(!text||!/\S/.test(text)||!/(llama|ggml|load_tensors|common_|srv |build)/i.test(text)){p.notes.push("This does not look like a llama.cpp log.");return p}
+  var m;
+  m=pick(/\bbuild(?:_info)?:\s*b?(\d{3,6})\b(?:\s*\(([0-9a-f]{6,12})\))?/i,text)||pick(/\bversion:\s*(\d{3,6})\s*\(([0-9a-f]{6,12})\)/i,text);
+  if(m)p.build=m[1]+(m[2]?" ("+m[2]+")":"");
+  m=pick(/loaded meta data[^\n]*? from ([^\n]*?\.gguf)/i,text)||pick(/load_model: loading model '([^']+)'/i,text)||pick(/\bmodel(?:\s+path)?[:=]\s*([^\s'"|]+\.gguf)/i,text);
+  if(m)p.modelFile=sanitize(m[1]).replace(/^.*[\\\/]/,"");
+  m=pick(/using device (\S+) \((.+?)\)(?: \([0-9a-f:.]+\))? - (\d+) MiB free/i,text);
+  if(m){p.device=m[2];p.freeAtLoadMiB=num(m[3])}
+  if(!p.device){m=pick(/Device \d+: (.+?), compute capability/i,text);if(m)p.device=m[1]}
+  var bd=lastMatch(/\|\s*-\s*((?:CUDA|Vulkan|ROCm|HIP|SYCL|Metal|MTL)\w*)\s*\((.+?)\)\s*\|\s*(\d+)\s*=\s*(-?\d+)\s*\+\s*\(\s*(-?\d+)\s*=\s*(-?\d+)\s*\+\s*(-?\d+)\s*\+\s*(-?\d+)\s*\)\s*\+\s*(-?\d+)\s*\|/g,text);
+  if(bd){p.breakdown=true;p.device=bd[2];p.deviceTotalMiB=+bd[3];p.freeAfterMiB=+bd[4];p.selfMiB=+bd[5];p.modelMiB=+bd[6];p.kvMiB=+bd[7];p.computeMiB=+bd[8];p.unaccountedMiB=+bd[9]}
+  else{
+    var re=/\b(?!CPU|CUDA_Host)([A-Za-z]+\d+)\s+(model|KV|compute)\s+buffer size\s*=\s*([\d.]+)\s*MiB/g,mm,sums={model:0,KV:0,compute:0},seen={};
+    while((mm=re.exec(text))){sums[mm[2]]+=num(mm[3]);seen[mm[2]]=true}
+    if(seen.model)p.modelMiB=Math.round(sums.model*100)/100;
+    if(seen.KV)p.kvMiB=Math.round(sums.KV*100)/100;
+    if(seen.compute)p.computeMiB=Math.round(sums.compute*100)/100;
+  }
+  m=pick(/llama_context:\s*n_ctx\s*=\s*(\d+)/,text)||pick(/\bgenerate: n_ctx = (\d+)/,text)||pick(/\bn_ctx\s*=\s*(\d+)/,text);
+  if(m)p.nCtx=+m[1];
+  m=pick(/print_info:\s*n_ctx_train\s*=\s*(\d+)/,text);if(m)p.nCtxTrain=+m[1];
+  var kvre=/llama_kv_cache\w*:\s*size\s*=\s*([\d.]+)\s*MiB\s*\(\s*(\d+)\s*cells,\s*(\d+)\s*layers[^)]*\),\s*K\s*\((\w+)\):\s*([\d.]+)\s*MiB,\s*V\s*\((\w+)\):\s*([\d.]+)/g,km,kvsum=0,first=true;
+  while((km=kvre.exec(text))){kvsum+=num(km[1]);if(first){p.typeK=km[4];p.typeV=km[6];p.kvLayers=+km[3];first=false}}
+  if(!first&&p.kvMiB==null)p.kvMiB=kvsum;
+  m=pick(/\btype_k\s*=\s*(\w+)/,text);if(m&&!p.typeK)p.typeK=m[1];
+  m=pick(/\btype_v\s*=\s*(\w+)/,text);if(m&&!p.typeV)p.typeV=m[1];
+  m=pick(/flash_attn(?:ention)?\s*=\s*(\w+)/i,text);if(m)p.flashAttn=m[1];
+  m=pick(/offloaded\s+(\d+)\/(\d+)\s+layers to (?:GPU|device)/i,text);if(m){p.offloaded=+m[1];p.offloadTotal=+m[2]}
+  /* failures */
+  var fl=text.split(/\r?\n/);
+  for(var i=0;i<fl.length;i++){var L=fl[i];
+    if(/cudaMalloc failed|out of memory|failed to allocate\b|unable to allocate|ErrorOutOfDeviceMemory|hipMalloc failed|failed to initialize the context|unable to load model|vk::.*OutOfDevice/i.test(L)&&!/^\s*$/.test(L)){
+      if(/failed to allocate|out of memory|unable to allocate|OutOfDevice|cudaMalloc failed|hipMalloc failed/i.test(L))p.failures.push(L.trim().replace(/^\d+\.\d+\.\d+\.\d+\s+/,""));
+    }
+  }
+  if(p.failures.length){
+    m=pick(/allocating ([\d.]+) MiB on device/i,text)||pick(/failed to allocate \w+ buffer of size (\d+)/i,text);
+    if(m){var v=num(m[1]);p.failMiB=/MiB/.test(m[0])?v:v/1048576;p.failMiB=Math.round(p.failMiB*100)/100}
+    if(/failed to allocate buffer for kv cache|kv cache/i.test(text.split(/failed to allocate/i).slice(-1)[0]||"")||/failed to allocate buffer for kv cache/i.test(text))p.failStage="kv";
+    else if(/compute buffer|sched_reserve|graph_reserve|failed to allocate compute/i.test(text.slice(text.search(/failed to allocate|out of memory|cudaMalloc/i))))p.failStage="compute";
+    else p.failStage="model";
+    if(p.failStage==="kv"&&p.failMiB!=null&&p.kvMiB==null)p.kvMiB=p.failMiB;
+    if(p.failStage==="compute"&&p.failMiB!=null&&p.computeMiB==null)p.computeMiB=p.failMiB;
+    if(p.failStage==="model"&&p.failMiB!=null&&p.modelMiB==null)p.modelMiB=p.failMiB;
+  }
+  /* evidence lines (sanitised, short) */
+  var want=/(using device|offloaded \d+\/\d+|model buffer size|KV buffer size|compute buffer size|llama_context:\s*n_ctx\s|flash_attn|llama_kv_cache\w*: size|memory breakdown|\|\s*- (?:CUDA|Vulkan|ROCm|HIP|SYCL|Metal)|cudaMalloc failed|failed to allocate|out of memory|failed to initialize)/i;
+  for(var j=0;j<fl.length&&p.evidence.length<14;j++){if(want.test(fl[j]))p.evidence.push(sanitize(fl[j].trim().replace(/^\d+\.\d+\.\d+\.\d+\s+/,"")).slice(0,200))}
+  p.ok=p.breakdown||p.failures.length>0||p.modelMiB!=null||p.kvMiB!=null;
+  p.model3d=guessBoxModel(p.modelFile);
+  return p;
+}
+function norm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function guessBoxModel(file){
+  if(!file)return null;var f=norm(file),best=null,bl=0;
+  BOX_IDS.forEach(function(id){var t=norm(id.split("/")[1]);if(t.length>=6&&f.indexOf(t)>=0&&t.length>bl){best=id;bl=t.length}});
+  return best;
+}
+function decide(p){
+  if(!p||!p.ok)return{verdict:"unknown",why:p&&p.notes[0]||"No memory figures or allocation errors found. Paste the whole log, from the first line to the exit. The memory line prints on exit, so a log cut off mid-run has no verdict."};
+  if(p.failures.length){
+    var what={kv:"the KV cache buffer",compute:"a compute buffer",model:"the model weights"}[p.failStage||"model"];
+    return{verdict:"oom",why:"The log has an allocation failure while allocating "+what+(p.failMiB!=null?" ("+fmt(p.failMiB)+" MiB requested)":"")+". llama.cpp stopped; nothing ran."};
+  }
+  if(p.breakdown){
+    if(p.unaccountedMiB<0||p.selfMiB>p.deviceTotalMiB)return{verdict:"spilled",why:"Buffers on the device total "+fmt(p.selfMiB)+" MiB but the card has "+fmt(p.deviceTotalMiB)+" MiB (unaccounted "+fmt(p.unaccountedMiB)+" MiB). The overflow sits in shared system memory over PCIe: the run finishes, silently slow."};
+    return{verdict:"fits",why:"Buffers on the device total "+fmt(p.selfMiB)+" MiB of "+fmt(p.deviceTotalMiB)+" MiB; "+fmt(p.unaccountedMiB)+" MiB is used by other programs or the display, "+fmt(p.freeAfterMiB)+" MiB is free."};
+  }
+  if(p.modelMiB!=null&&p.kvMiB!=null){
+    var tot=p.modelMiB+p.kvMiB+(p.computeMiB||0),B=p.deviceTotalMiB||p.freeAtLoadMiB;
+    if(B!=null){return tot>B?{verdict:"spilled",why:"Buffers add up to "+fmt(tot)+" MiB against "+fmt(B)+" MiB ("+(p.deviceTotalMiB?"device total":"free at load")+"). No end-of-run memory line was found; this verdict uses the buffer sizes."}
+      :{verdict:"fits",why:"Buffers add up to "+fmt(tot)+" MiB against "+fmt(B)+" MiB ("+(p.deviceTotalMiB?"device total":"free at load")+"). No end-of-run memory line was found; this verdict uses the buffer sizes."}}
+  }
+  return{verdict:"unknown",why:"The log has buffer sizes but no device memory figure and no end-of-run memory line, so the verdict can't be computed. Paste the log up to the exit."};
+}
+function fmt(n){if(n==null||isNaN(n))return "?";return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")}
+function budget(p){
+  if(p.freeAtLoadMiB!=null)return{mib:p.freeAtLoadMiB,src:"free VRAM at load"};
+  if(p.deviceTotalMiB!=null)return{mib:p.deviceTotalMiB-ASSUMED_OTHER_USE,src:"device total minus an assumed "+fmt(ASSUMED_OTHER_USE)+" MiB for the display and other programs"};
+  return null;
+}
+function suggestFix(p){
+  var d=decide(p);if(d.verdict==="unknown")return null;
+  var M=p.modelMiB,K=p.kvMiB,N=p.nCtx,b=budget(p);
+  if(M==null||b==null)return null;
+  var Cknown=p.computeMiB!=null,C=Cknown?p.computeMiB:ASSUMED_COMPUTE,Braw=b.mib,B=Math.floor(Braw*SAFETY);
+  var isF16=p.typeK==="f16"&&p.typeV==="f16";   /* the type is only in the log once the KV cache was allocated; an out-of-memory log does not carry it */
+  var nRep=(p.offloadTotal?p.offloadTotal-1:p.kvLayers)||null;
+  var out={verdict:d.verdict,budgetMiB:Braw,usableMiB:B,budgetSrc:b.src,computeAssumed:!Cknown,options:[],primary:null,headroomMiB:null,maxCtx:null,maxCtxQ8:null};
+  function round(c){c=Math.floor(c/1024)*1024;return p.nCtxTrain&&c>p.nCtxTrain?Math.floor(p.nCtxTrain/1024)*1024:c}
+  if(K!=null&&N){
+    var kp=K/N,kq=kp*KV_Q8_RATIO,room=B-M-C;
+    if(d.verdict==="fits"){
+      out.headroomMiB=Math.round(B-(M+K+C));
+      out.maxCtx=room>0?round(room/kp):0;
+      if(isF16)out.maxCtxQ8=room>0?round(room/kq):0;
+      return out;
+    }
+    var tot=function(k){return M+k+C};
+    if(isF16&&tot(K*KV_Q8_RATIO)<=B)out.options.push({kind:"q8",flags:"-ctk q8_0 -ctv q8_0 -fa on",ctx:N,pred:tot(K*KV_Q8_RATIO),text:"Quantise the KV cache to q8_0 at the same context."});
+    if(isF16&&room>0){var c2=round(room/kq);if(c2>=1024)out.options.push({kind:"q8c",flags:"-ctk q8_0 -ctv q8_0 -fa on -c "+c2,ctx:c2,pred:tot(kq*c2),text:"q8_0 KV and a smaller context."})}
+    if(room>0){var c1=round(room/kp);if(c1>=1024)out.options.push({kind:"c",flags:"-c "+c1,ctx:c1,pred:tot(kp*c1),text:"Keep "+(p.typeK||"f16")+" KV and shrink the context."})}
+    if(nRep){
+      var need=tot(K)-B,per=(M+K)/nRep,L=Math.ceil(need/per);
+      if(L>=1&&L<nRep){var ngl=nRep-L;out.options.push({kind:"ngl",flags:"-ngl "+ngl,ctx:N,pred:tot(K)-L*per,text:"Offload "+L+" fewer layer"+(L>1?"s":"")+" to the GPU (the rest run on the CPU, slower; an estimate that assumes equal-sized layers)."})}
+    }
+  }else if(d.verdict==="oom"&&p.failStage==="model"&&nRep){
+    var needM=M+C-B,perM=M/nRep,LM=Math.ceil(needM/perM);
+    if(LM>=1&&LM<nRep)out.options.push({kind:"ngl",flags:"-ngl "+(nRep-LM),ctx:N,pred:M+C-LM*perM,text:"The weights alone do not fit: offload "+LM+" fewer layers to the GPU (estimate; KV cache not included)."});
+  }
+  out.primary=out.options[0]||null;
+  return out;
+}
+var C={parseLog:parseLog,decide:decide,suggestFix:suggestFix,sanitize:sanitize,guessBoxModel:guessBoxModel,fmt:fmt,KV_Q8_RATIO:KV_Q8_RATIO};
+if(typeof module!=="undefined"&&module.exports)module.exports=C;else root.DoctorCore=C;
+})(typeof window!=="undefined"?window:this);
+</script>
+
+<script id="doctor-ui">
+(function(){
+"use strict";
+var PRO=false;                               /* the offline Pro file is this page with PRO=true and the counter script removed */
+var BASE=PRO?"https://rynaut.github.io/kv/":"../";   /* offline file: links go to the live site */
+var D=window.DoctorCore,$=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function count(n){try{window.rynautCountEvent&&window.rynautCountEvent(n)}catch(e){}}
+var SAMPLE=[
+"0.00.268.618 I llama_model_loader: loaded meta data with 24 key-value pairs and 195 tensors from <path>\\Phi-3-mini-4k-instruct-q4.gguf (version GGUF V3 (latest))",
+"0.00.329.678 I llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 3050 6GB Laptop GPU) (0000:01:00.0) - 5154 MiB free",
+"0.01.040.704 I load_tensors: offloaded 33/33 layers to GPU",
+"0.01.040.713 I load_tensors:        CUDA0 model buffer size =  2228.82 MiB",
+"0.05.031.028 I llama_context: n_ctx                 = 32768",
+"0.05.031.040 I llama_context: flash_attn            = enabled",
+"0.05.211.154 I llama_kv_cache:      CUDA0 KV buffer size =  6528.00 MiB",
+"0.05.211.280 I llama_kv_cache: size = 6528.00 MiB ( 32768 cells,  32 layers,  1/1 seqs), K (q8_0): 3264.00 MiB, V (q8_0): 3264.00 MiB",
+"0.05.325.721 I sched_reserve:      CUDA0 compute buffer size =   446.00 MiB",
+"0.15.399.401 I common_memory_breakdown_print: | memory breakdown [MiB]              | total   free    self   model   context   compute    unaccounted |",
+"0.15.399.402 I common_memory_breakdown_print: |   - CUDA0 (RTX 3050 6GB Laptop GPU) |  6143 =    0 + (9202 =  2228 +    6528 +     446) +       -3059 |"
+].join("\n");
+function renderBar(p,f){
+  var T=p.deviceTotalMiB||(f&&f.budgetMiB)||null,M=p.modelMiB||0,K=p.kvMiB||0,C=p.computeMiB||0,sum=M+K+C;if(!sum||!T)return "";
+  var scale=Math.max(T,sum)*1.06,w=function(x){return (x/scale*100).toFixed(2)+"%"};
+  var kvStyle=(p.failures&&p.failures.length&&p.failStage==="kv")?"background:repeating-linear-gradient(135deg,var(--hatch) 0 2px,transparent 2px 5px)":"background:var(--em)";
+  return '<div class="stack" role="img" aria-label="Memory against device total"><span style="width:'+w(M)+';background:var(--ink)" title="weights"></span><span style="width:'+w(K)+';'+kvStyle+'" title="KV cache"></span><span style="width:'+w(C)+';background:var(--mute)" title="compute"></span><i class="lim" style="left:'+w(T)+'"></i></div>'
+   +'<div class="limlab"><span style="position:absolute;left:min('+w(T)+',calc(100% - 150px))">device '+D.fmt(T)+' MiB</span></div>'
+   +'<div class="keys"><span><i style="background:var(--ink)"></i>weights '+D.fmt(M)+'</span><span><i style="background:var(--em)"></i>KV '+(p.failStage==="kv"?"requested ":"")+D.fmt(K)+'</span><span><i style="background:var(--mute)"></i>compute '+(p.computeMiB!=null?D.fmt(C):"not in log")+'</span></div>';
+}
+function factsDl(p){
+  var rows=[["Device",p.device?esc(p.device):"not in log"],["Device total",p.deviceTotalMiB!=null?D.fmt(p.deviceTotalMiB)+" MiB":"not in log"],["Free at load",p.freeAtLoadMiB!=null?D.fmt(p.freeAtLoadMiB)+" MiB":"not in log"],
+   ["Model file",p.modelFile?esc(p.modelFile):"not in log"],["Weights / KV / compute",D.fmt(p.modelMiB)+" / "+D.fmt(p.kvMiB)+" / "+(p.computeMiB!=null?D.fmt(p.computeMiB):"?")+" MiB"],
+   ["Unaccounted",p.unaccountedMiB!=null?D.fmt(p.unaccountedMiB)+" MiB":"not in log"],["Context (n_ctx)",p.nCtx!=null?D.fmt(p.nCtx):"not in log"],
+   ["KV type (K / V)",(p.typeK||"?")+" / "+(p.typeV||"?")],["Offloaded layers",p.offloaded!=null?p.offloaded+" / "+p.offloadTotal:"not in log"],["Flash attention",p.flashAttn?esc(p.flashAttn):"not in log"],["llama.cpp build",p.build?esc(p.build):"not in log"]];
+  return "<dl>"+rows.map(function(r){return "<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>"}).join("")+"</dl>";
+}
+function fixHtml(p,f,d){
+  if(!f)return d.verdict==="unknown"?"":'<div class="callout"><h2>Fix</h2>Not enough in the log to predict a fix (needs the weights size and a VRAM figure).</div>';
+  if(d.verdict==="fits"){
+    return '<div class="callout fix"><h2>Headroom</h2>'+D.fmt(f.headroomMiB)+' MiB left of the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'). At this KV type the context could grow to about <b>'+D.fmt(f.maxCtx)+'</b> tokens (capped at the model's trained context when the log says it) before it spills'+(f.maxCtxQ8!=null?', or about <b>'+D.fmt(f.maxCtxQ8)+'</b> with <code>-ctk q8_0 -ctv q8_0 -fa on</code>':'')+'. Estimates from this log only.</div>';
+  }
+  if(!f.primary)return '<div class="callout fix"><h2>Fix</h2>No single flag change brings this inside the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'). Use a smaller model or a smaller quantisation.</div>';
+  var o=f.primary,alts=f.options.slice(1);
+  return '<div class="callout fix"><h2>Best fix</h2><p style="margin:0 0 6px"><code>'+esc(o.flags)+'</code></p><p style="margin:0 0 6px">'+esc(o.text)+' Predicted memory <b>≈ '+D.fmt(o.pred)+' MiB</b> of the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'), context '+D.fmt(o.ctx)+'.</p>'
+   +(f.computeAssumed?'<p class="hint" style="margin:0 0 6px">The log has no compute-buffer figure; '+D.fmt(450)+' MiB is assumed (the largest we measured).</p>':'')
+   +(alts.length?'<p class="hint" style="margin:0">Alternatives: '+alts.map(function(a){return '<code>'+esc(a.flags)+'</code> ≈ '+D.fmt(a.pred)+' MiB'}).join(' · ')+'</p>':'')+'</div>';
+}
+function evidenceHtml(p){return p.evidence.length?'<details class="noprint"><summary class="hint" style="cursor:pointer">Lines used (user names and paths removed)</summary><pre class="ev">'+esc(p.evidence.join("\n"))+'</pre></details>':""}
+function show(raw){
+  var p=D.parseLog(raw),d=D.decide(p),f=D.suggestFix(p),res=$("res");
+  var lab={fits:"FITS",spilled:"SPILLED",oom:"OUT OF MEMORY",unknown:"NO VERDICT"}[d.verdict],cls={fits:"v-fits",spilled:"v-spilled",oom:"v-oom",unknown:"v-unknown"}[d.verdict];
+  var url=BASE+"box/"+(p.model3d?"?m="+encodeURIComponent(p.model3d):"");
+  res.innerHTML='<span class="verdict '+cls+'">'+lab+'</span><p class="why">'+esc(d.why)+'</p>'+(d.verdict==="unknown"?"":renderBar(p,f))
+   +'<div class="cols"><div>'+(d.verdict==="unknown"?"":factsDl(p))+'</div><div>'+fixHtml(p,f,d)+'<div class="acts noprint"><a class="btn ghost" id="to3d" href="'+url+'">See it in 3D →</a>'+(PRO?'<button class="btn ghost" type="button" id="printone">Print summary</button>':'')+'</div></div></div>'+evidenceHtml(p);
+  res.classList.remove("hide");
+  count("doctor-run");
+  if(d.verdict==="fits"||d.verdict==="spilled"||d.verdict==="oom")count("doctor-verdict-"+d.verdict);
+  var a=$("to3d");if(a)a.addEventListener("click",function(){count("kv-to-box")});
+  var po=$("printone");if(po)po.addEventListener("click",function(){window.print()});
+  try{res.scrollIntoView({behavior:"smooth",block:"nearest"})}catch(e){}
+}
+function readFile(file,cb){var r=new FileReader();r.onload=function(){cb(String(r.result||""))};r.onerror=function(){cb("")};r.readAsText(file)}
+/* theme */
+var tb=$("theme"),root=document.documentElement;
+try{var th=localStorage.getItem("rynaut-theme");if(th)root.setAttribute("data-theme",th)}catch(e){}
+function syncTheme(){var dark=root.getAttribute("data-theme")==="dark"||(!root.getAttribute("data-theme")&&window.matchMedia&&matchMedia("(prefers-color-scheme:dark)").matches);tb.setAttribute("aria-checked",dark)}
+syncTheme();tb.onclick=function(){var dark=tb.getAttribute("aria-checked")==="true";var nx=dark?"light":"dark";root.setAttribute("data-theme",nx);try{localStorage.setItem("rynaut-theme",nx)}catch(e){}syncTheme()};
+/* inputs */
+$("go").onclick=function(){show($("log").value)};
+$("sample").onclick=function(){$("log").value=SAMPLE;show(SAMPLE)};
+$("clear").onclick=function(){$("log").value="";$("res").classList.add("hide")};
+$("file").onchange=function(e){var f=e.target.files&&e.target.files[0];if(f)readFile(f,function(t){$("log").value=t;show(t)})};
+var drop=$("drop");
+["dragenter","dragover"].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.add("over")})});
+["dragleave","drop"].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.remove("over")})});
+drop.addEventListener("drop",function(e){var fs=e.dataTransfer&&e.dataTransfer.files;if(!fs||!fs.length)return;
+  if(PRO&&fs.length>1){addCompare(fs);return}
+  readFile(fs[0],function(t){$("log").value=t;show(t)})});
+$("packlink").addEventListener("click",function(){count("doctor-to-pack")});
+/* Pro: compare up to 6 logs */
+var cmp=[];
+function cell(p,d,f){return {p:p,d:d,f:f}}
+function renderCompare(){
+  var el=$("cmp");if(!cmp.length){el.innerHTML="";return}
+  var L={fits:"FITS",spilled:"SPILLED",oom:"OUT OF MEMORY",unknown:"NO VERDICT"},C={fits:"f",spilled:"s",oom:"o",unknown:""};
+  function row(name,fn,cls){return "<tr><td>"+name+"</td>"+cmp.map(function(c){return "<td"+(cls?' class="v '+cls(c)+'"':"")+">"+fn(c)+"</td>"}).join("")+"</tr>"}
+  el.innerHTML='<div class="cmp"><table><tbody>'
+   +"<tr><td>Log</td>"+cmp.map(function(c){return "<th>"+esc(c.name)+"</th>"}).join("")+"</tr>"
+   +row("Verdict",function(c){return L[c.d.verdict]},function(c){return C[c.d.verdict]})
+   +row("Device",function(c){return c.p.device?esc(c.p.device):"–"})
+   +row("Model file",function(c){return c.p.modelFile?esc(c.p.modelFile):"–"})
+   +row("n_ctx",function(c){return c.p.nCtx!=null?D.fmt(c.p.nCtx):"–"})
+   +row("KV type",function(c){return (c.p.typeK||"?")+" / "+(c.p.typeV||"?")})
+   +row("Layers on GPU",function(c){return c.p.offloaded!=null?c.p.offloaded+"/"+c.p.offloadTotal:"–"})
+   +row("Flash attention",function(c){return c.p.flashAttn?esc(c.p.flashAttn):"–"})
+   +row("Weights MiB",function(c){return D.fmt(c.p.modelMiB)})
+   +row("KV MiB",function(c){return D.fmt(c.p.kvMiB)})
+   +row("Compute MiB",function(c){return c.p.computeMiB!=null?D.fmt(c.p.computeMiB):"–"})
+   +row("Device total MiB",function(c){return c.p.deviceTotalMiB!=null?D.fmt(c.p.deviceTotalMiB):"–"})
+   +row("Unaccounted MiB",function(c){return c.p.unaccountedMiB!=null?D.fmt(c.p.unaccountedMiB):"–"})
+   +row("Best fix",function(c){return c.f&&c.f.primary?"<code>"+esc(c.f.primary.flags)+"</code> ≈ "+D.fmt(c.f.primary.pred)+" MiB":(c.d.verdict==="fits"?"none needed":"–")})
+   +row("Build",function(c){return c.p.build?esc(c.p.build):"–"})
+   +'</tbody></table></div><p class="hint">'+cmp.length+' of 6 logs. User names and paths are removed from everything shown.</p>';
+}
+function addCompare(files){
+  var list=Array.prototype.slice.call(files),i=0;
+  (function next(){
+    if(i>=list.length||cmp.length>=6){renderCompare();return}
+    var f=list[i++];readFile(f,function(t){var p=D.parseLog(t);cmp.push({name:D.sanitize(f.name).slice(0,40),p:p,d:D.decide(p),f:D.suggestFix(p)});count("doctor-run");next()});
+  })();
+}
+if(PRO){
+  $("pro-ui").classList.remove("hide");$("probadge").classList.remove("hide");$("pro-teaser").classList.add("hide");
+  $("files").onchange=function(e){addCompare(e.target.files);e.target.value=""};
+  $("cmpclear").onclick=function(){cmp=[];renderCompare()};
+  $("printbtn").onclick=function(){window.print()};
+}
+})();
+</script>
+</body></html>

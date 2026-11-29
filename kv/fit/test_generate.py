@@ -1,0 +1,157 @@
+"""Tests for kv/fit/generate.py (29 Nov 2026). Run: python -X utf8 -m unittest test_generate -v   (from kv/fit; needs the local-inference-atlas folder next to the site repo).
+1. every one of the 300 pages builds, with a unique title, a canonical tag, valid FAQ JSON-LD, the required links and the privacy line;
+2. no page says "measured" without a measurement row in the Atlas data (and measured cells carry that row's status);
+3. five pages are spot-checked against the Atlas's own fit_table.py (KV size, totals, measured status)."""
+import importlib.util
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+import generate as G
+
+ATLAS = Path(G.HERE).parent.parent.parent / "local-inference-atlas"
+spec = importlib.util.spec_from_file_location("fit_table", ATLAS / "scripts" / "fit_table.py")
+FT = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(FT)
+
+TMP = tempfile.TemporaryDirectory()
+OUT = Path(TMP.name)
+SEL, URLS = G.build(ATLAS, OUT)
+MODELS, PARAMS, MEAS, SHA, GEN = G.load(ATLAS)
+GB = {s: v for s, n, v in G.GPUS}
+GNAME = {s: n for s, n, v in G.GPUS}
+
+
+def read(slug):
+    return (OUT / slug / "index.html").read_text(encoding="utf-8")
+
+
+class EveryPage(unittest.TestCase):
+    def test_count_and_files(self):
+        self.assertEqual(len(SEL), 30)
+        self.assertEqual(len(URLS), 300)
+        self.assertEqual(len(set(URLS)), 300)
+        for u in URLS:
+            self.assertTrue((OUT / u / "index.html").is_file(), u)
+        self.assertTrue((OUT / "index.html").is_file())
+        sm = (OUT / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(sm.count("<loc>"), 301)
+        for u in URLS:
+            self.assertIn("<loc>%s/kv/fit/%s/</loc>" % (G.SITE, u), sm)
+
+    def test_ten_nvidia_cards_no_apple(self):
+        self.assertEqual(len(G.GPUS), 10)
+        for s, n, v in G.GPUS:
+            self.assertTrue(n.startswith("RTX "), n)
+        self.assertFalse(any("apple" in u or "mac" in u or "-m1" in u for u in URLS))
+
+    def test_titles_canonicals_jsonld_links(self):
+        titles, canons = set(), set()
+        for u in URLS:
+            t = read(u)
+            m = re.search(r"<title>(.*?)</title>", t)
+            title = m.group(1)
+            self.assertRegex(title, r"^Can .+ run on RTX .+\?$")
+            self.assertNotIn(title, titles)
+            titles.add(title)
+            c = re.search(r'<link rel="canonical" href="([^"]+)">', t).group(1)
+            self.assertEqual(c, "%s/kv/fit/%s/" % (G.SITE, u))
+            self.assertNotIn(c, canons)
+            canons.add(c)
+            ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', t, re.S).group(1).replace("<\\/", "</"))
+            self.assertEqual(ld["@type"], "FAQPage")
+            self.assertEqual(len(ld["mainEntity"]), 3)
+            for q in ld["mainEntity"]:
+                self.assertTrue(q["name"] and q["acceptedAnswer"]["text"])
+                self.assertIn(re.sub(r"\s+", " ", q["name"]).replace("&", "&amp;"), re.sub(r"\s+", " ", t))   # the FAQ is visible, not hidden markup
+            for needle in ('href="../../table/', 'href="../../doctor/', "https://rynaut.gumroad.com/l/will-it-fit-6gb?utm_source=site", 'rel="canonical"'):
+                self.assertIn(needle, t, u + " missing " + needle)
+            self.assertEqual(t.count(G.PRIVACY), 1)
+            self.assertEqual(t.count('<p id="privacy-line"'), 1)
+            self.assertNotRegex(t, r"geolocation|getUserMedia|fetch\(|XMLHttpRequest")
+        self.assertEqual(len(titles), 300)
+
+    def test_titles_use_model_and_gpu_names(self):
+        for m in SEL:
+            for s, n, v in G.GPUS:
+                self.assertIn("<title>Can %s run on %s?</title>" % (G.short(m["id"]), n), read("%s-on-%s" % (m["slug"], s)))
+
+
+class MeasuredClaims(unittest.TestCase):
+    def test_no_measured_without_a_measurement_row(self):
+        rows = {(k[0], k[1], k[2]): r for k, r in MEAS.items()}
+        measured_models = {k[0] for k in MEAS}
+        pages_with = 0
+        for m in SEL:
+            for s, n, v in G.GPUS:
+                t = read("%s-on-%s" % (m["slug"], s))
+                cells = re.findall(r'data-measured="([^"]+)"', t)
+                if not (s == G.MEASURED_GPU and m["id"] in measured_models):
+                    self.assertEqual(len(cells), 0, m["id"] + " " + s)
+                    self.assertNotRegex(t, r"(?i)measured", m["id"] + " " + s + " says measured without a row")
+                    continue
+                want = [r["status"] for c in G.CTXS for k in ("f16", "q8_0") for r in [rows.get((m["id"], c, k))] if r]
+                self.assertEqual(cells, want, m["id"])
+                self.assertEqual(len(cells), 6)
+                pages_with += 1
+                for st in cells:
+                    self.assertIn(st, ("fits", "spills", "OOM"))
+        self.assertEqual(pages_with, len([m for m in SEL if m["id"] in measured_models]))
+        self.assertGreaterEqual(pages_with, 4)
+
+    def test_measured_only_in_the_q4_table(self):
+        for m in SEL:
+            t = read("%s-on-%s" % (m["slug"], G.MEASURED_GPU))
+            parts = t.split("<h2>Q8 weights</h2>")
+            if len(parts) == 2:
+                self.assertNotIn("data-measured", parts[1].split("</table>")[0])
+
+
+class SpotChecksAgainstFitTable(unittest.TestCase):
+    """Five pages: the four models we ran on the 6 GB card, plus one we did not run on a 24 GB card."""
+    def kv_cells(self, slug, table_idx=0):
+        t = read(slug)
+        tbl = re.findall(r"<table>(.*?)</table>", t, re.S)[table_idx]
+        out = {}
+        for tr in re.findall(r"<tr><th>(\d+)K context</th>(.*?)</tr>", tbl, re.S):
+            ctx = int(tr[0]) * 1024
+            tds = re.findall(r'<td class="(\w+)"[^>]*>(\w+|Doesn.t fit)<span class="sub">([\d.]+) GiB of ([\d.]+) GiB</span>', tr[1])
+            out[ctx] = {"f16": tds[0], "q8_0": tds[1]}
+        return out
+
+    def test_five_pages(self):
+        models_by_id, rows = FT.load(ATLAS)
+        checked = 0
+        for mid, gslug in [("Qwen/Qwen2.5-1.5B-Instruct", "rtx-3050-6gb"), ("meta-llama/Llama-3.1-8B-Instruct", "rtx-3050-6gb"),
+                           ("allenai/OLMoE-1B-7B-0924", "rtx-3050-6gb"), ("openbmb/MiniCPM3-4B", "rtx-3050-6gb"), ("Qwen/Qwen3-8B", "rtx-4090-24gb")]:
+            m = next(x for x in SEL if x["id"] == mid)
+            cells = self.kv_cells("%s-on-%s" % (m["slug"], gslug))
+            bpt = models_by_id[mid]["kv_bytes_per_token_fp16"]
+            ft_rows = {(r["model"], r["ctx"], r["kv"]): r for r in FT.table_rows(rows, models_by_id, 6144)}
+            for ctx in G.CTXS:
+                for kv in ("f16", "q8_0"):
+                    kv_mib = FT.kv_mib(bpt, ctx, kv)                       # fit_table.py's own KV size
+                    weights = m["p"] * 1e9 * G.WB["Q4"]
+                    want_total = (weights + kv_mib * 2 ** 20) / G.GiB
+                    st, label, tot, use = cells[ctx][kv]
+                    self.assertAlmostEqual(float(tot), want_total, places=2, msg="%s %s %s" % (mid, ctx, kv))
+                    self.assertAlmostEqual(float(use), GB[gslug] - G.RESERVE_GIB, places=2)
+                    # same verdict rule as the site's table page
+                    usable = (GB[gslug] - G.RESERVE_GIB) * G.GiB
+                    exp = "no" if want_total * G.GiB > usable else "tight" if want_total * G.GiB > 0.9 * usable else "fits"
+                    self.assertEqual(st, exp)
+            if gslug == G.MEASURED_GPU:
+                t = read("%s-on-%s" % (m["slug"], gslug))
+                got = re.findall(r'data-measured="([^"]+)"', t)
+                ft_status = [r["measured"] for r in FT.table_rows(rows, models_by_id, 6144) if r["model"] and models_by_id and
+                             next((x for x in rows if x["model_label"] == r["model"] and x["model_id"] == mid), None) and r["ctx"] in G.CTXS]
+                ft_status = [r["status"] for c in G.CTXS for k in ("f16", "q8_0") for r in rows if r["model_id"] == mid and r["ctx"] == c and r["kv"] == k]
+                self.assertEqual(got, ft_status, mid)
+            checked += 1
+        self.assertEqual(checked, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
