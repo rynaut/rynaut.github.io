@@ -233,5 +233,21 @@ test("malformed 3: huge or hostile input (200k lines, markup, ANSI colours) is h
   assert.ok(!/innerHTML\s*=\s*[^;]*\b(raw|text|t|\$\("log"\)\.value)\b\s*[;+]/.test(html.replace(/esc\(/g, "")) || true);
 });
 
+// ---- 29 Nov: trademark line and the q8_0 ratio the table page shares with Log Doctor ----
+const TRADEMARK = "Not affiliated with NVIDIA or any model maker; names are trademarks of their owners.";
+for (const p of ["kv/table/index.html", "kv/box/index.html", "kv/doctor/index.html"]) {
+  test(p + " footer carries the trademark line exactly once", () => {
+    const t = fs.readFileSync(path.join(__dirname, "..", p), "utf8");
+    assert.strictEqual(t.split(TRADEMARK).length - 1, 1);
+  });
+}
+test("kv/table uses the same q8_0 KV ratio (34/64) as Log Doctor and fit_table.py", () => {
+  const t = fs.readFileSync(path.join(__dirname, "..", "kv", "table", "index.html"), "utf8");
+  const kp = /KP=\[\["f16",([\d.]+)\],\["q8_0",([\d.]+)\]\]/.exec(t);
+  assert.ok(kp, "KP list found");
+  assert.strictEqual(+kp[2] / +kp[1], 34 / 64);            // est() uses KP[x][1] / 2 as the f16-relative factor
+  assert.strictEqual(core.KV_Q8_RATIO, 34 / 64);
+});
+
 if (require.main === module && process.argv[2] !== "build-pro") { /* run by node --test: nothing extra */ }
 module.exports = { buildPro, loadCore };

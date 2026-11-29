@@ -153,5 +153,82 @@ class SpotChecksAgainstFitTable(unittest.TestCase):
         self.assertEqual(checked, 5)
 
 
+class Selection(unittest.TestCase):
+    def test_four_measured_then_official_newest_first_at_most_72b(self):
+        measured = sorted({k[0] for k in MEAS} & {m["id"] for m in G.eligible(MODELS, PARAMS, official_only=False)})
+        self.assertEqual(len(measured), 4)
+        self.assertEqual([m["id"] for m in SEL[:4]], measured)
+        rest = SEL[4:]
+        self.assertEqual(len(rest), 26)
+        for m in rest:
+            self.assertIn(m["id"].split("/")[0], G.OFFICIAL_ORGS, m["id"])
+            self.assertLessEqual(m["p"], G.MAX_PARAMS_B)
+        dates = [(m["released"], m["id"]) for m in rest]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        for bad in ("nvidia/", "NousResearch/", "ccore/", "xtools-at/", "webAI-Official/", "dphn/", "farbodtavakkoli/", "taobao-mnn/"):
+            self.assertFalse(any(m["id"].startswith(bad) for m in SEL), bad)
+
+    def test_2026_models_have_sourced_params(self):
+        for mid in ("google/gemma-4-E4B-it", "google/gemma-4-12B-it", "google/gemma-4-31B-it", "Qwen/Qwen3.8-27B", "Qwen/Qwen3.5-0.8B", "ibm-granite/granite-4.1-3b",
+                    "ibm-granite/granite-4.1-8b", "LiquidAI/LFM3-1.7B", "Qwen/Qwen3.6-35B-A3B", "Qwen/Qwen3.8-Flash-Next", "zai-org/GLM-5.3-Flash"):
+            e = PARAMS[mid]
+            self.assertTrue(e["p"] and e["source"].startswith("https://huggingface.co/"), mid)
+        for mid in ("Qwen/Qwen3.8-Flash-Next", "zai-org/GLM-5.3-Flash", "Qwen/Qwen3.6-35B-A3B"):
+            self.assertTrue(PARAMS[mid]["moe"] and PARAMS[mid]["active"] and PARAMS[mid]["active_source"], mid)
+        self.assertIsNone(PARAMS["deepseek-ai/DeepSeek-V4-Pro-0813"]["p"])      # blank when neither the safetensors index nor the card gives a count
+
+
+class AtlasKvFormula(unittest.TestCase):
+    """Hybrid and sliding-window KV use the Atlas formula, not plain GQA (layers x kv_heads x head_dim x 2 x bytes x ctx)."""
+    def page_totals(self, slug):
+        t = read(slug)
+        tbl = re.findall(r"<table>(.*?)</table>", t, re.S)[0]
+        out = {}
+        for tr in re.findall(r"<tr><th>(\d+)K context</th>(.*?)</tr>", tbl, re.S):
+            tds = re.findall(r'<span class="sub">([\d.]+) GiB of', tr[1])
+            out[int(tr[0]) * 1024] = (float(tds[0]), float(tds[1]))
+        return out
+
+    def test_sliding_window_model(self):
+        m = next(x for x in SEL if x["id"] == "google/gemma-4-12B-it")
+        r = m["row"]
+        self.assertEqual(m["att"], "sliding")
+        shown = self.page_totals("%s-on-rtx-4090-24gb" % m["slug"])
+        for ctx in G.CTXS:
+            atlas = G.ATLAS_KV(r, ctx, 2)
+            plain = r["layers"] * r["kv_heads"] * r["head_dim"] * 2 * 2 * ctx
+            want = (G.weights_bytes(m, "Q4") + atlas) / G.GiB
+            self.assertAlmostEqual(shown[ctx][0], want, places=2, msg="ctx %d" % ctx)
+            if ctx > r["window"]:
+                self.assertLess(atlas, plain)                                   # sliding layers stop growing at the window
+                self.assertNotAlmostEqual(shown[ctx][0], (G.weights_bytes(m, "Q4") + plain) / G.GiB, places=2)
+            local = r["layers"] - r["global_layers"]
+            expect = 2 * r["kv_heads"] * r["head_dim"] * (r["global_layers"] * ctx + local * min(ctx, r["window"])) * 2
+            self.assertEqual(round(G.kv_bytes(m, ctx, "f16")), expect)
+        self.assertIn("sliding-window formula", read("%s-on-rtx-4090-24gb" % m["slug"]))
+
+    def test_hybrid_model(self):
+        m = next(x for x in SEL if x["id"] == "Qwen/Qwen3.8-27B")
+        r = m["row"]
+        self.assertEqual(m["att"], "hybrid")
+        shown = self.page_totals("%s-on-rtx-4090-24gb" % m["slug"])
+        for ctx in G.CTXS:
+            expect = 2 * r["attn_layers"] * r["kv_heads"] * r["head_dim"] * 2 * ctx   # full-attention layers only
+            plain = r["layers"] * r["kv_heads"] * r["head_dim"] * 2 * 2 * ctx          # what a plain GQA reading of config.json would give
+            self.assertEqual(round(G.kv_bytes(m, ctx, "f16")), expect)
+            self.assertLess(expect, plain)
+            self.assertAlmostEqual(shown[ctx][0], (G.weights_bytes(m, "Q4") + expect) / G.GiB, places=2)
+        t = read("%s-on-rtx-4090-24gb" % m["slug"])
+        self.assertIn("recurrent", t)                                               # the Atlas note: recurrent state is a separate cost, not counted
+        self.assertIn("full-attention layers only", t)
+
+
+class Trademark(unittest.TestCase):
+    def test_footer_line_on_every_page_and_the_index(self):
+        for u in URLS:
+            self.assertEqual(read(u).count(G.TRADEMARK), 1, u)
+        self.assertEqual((OUT / "index.html").read_text(encoding="utf-8").count(G.TRADEMARK), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
