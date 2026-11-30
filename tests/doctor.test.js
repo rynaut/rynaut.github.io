@@ -241,8 +241,8 @@ for (const p of ["kv/table/index.html", "kv/box/index.html", "kv/doctor/index.ht
     assert.strictEqual(t.split(TRADEMARK).length - 1, 1);
   });
 }
-test("kv/table uses the same q8_0 KV ratio (34/64) as Log Doctor and fit_table.py", () => {
-  const t = fs.readFileSync(path.join(__dirname, "..", "kv", "table", "index.html"), "utf8");
+for (const page of ["table", "box"]) test("kv/" + page + " uses the same q8_0 KV ratio (34/64) as Log Doctor and fit_table.py", () => {
+  const t = fs.readFileSync(path.join(__dirname, "..", "kv", page, "index.html"), "utf8");
   const kp = /KP=\[\["f16",([\d.]+)\],\["q8_0",([\d.]+)\]\]/.exec(t);
   assert.ok(kp, "KP list found");
   assert.strictEqual(+kp[2] / +kp[1], 34 / 64);            // est() uses KP[x][1] / 2 as the f16-relative factor
@@ -251,3 +251,30 @@ test("kv/table uses the same q8_0 KV ratio (34/64) as Log Doctor and fit_table.p
 
 if (require.main === module && process.argv[2] !== "build-pro") { /* run by node --test: nothing extra */ }
 module.exports = { buildPro, loadCore };
+
+// ---- 30 Nov: the table page sizes sliding-window models with the Atlas formula (not plain GQA) ----
+test("kv/table: a sliding-window row uses global x ctx + local x min(ctx, window), q8_0 = 34/64", () => {
+  const t = fs.readFileSync(path.join(__dirname, "..", "kv", "table", "index.html"), "utf8");
+  const D = JSON.parse(/const DATA=(\{.*?\});\nconst VR/s.exec(t)[1]);
+  const src = /function est\(r\)\{.*?\n(?=function measured)/s.exec(t)[0];
+  const row = D.rows.find((r) => r.id === "google/gemma-4-12B-it");
+  assert.ok(row && row.sl && row.b === null, "gemma-4-12B-it has sliding fields and no per-token figure");
+  const mk = (S) => new Function("S", "KP", "WQ", "GiB", src + "; return est;")(S, [["f16", 2], ["q8_0", 1.0625]], [["Q4", .6], ["Q8", 1.07], ["FP16", 2]], 2 ** 30);
+  for (const [k, ratio] of [["f16", 1], ["q8_0", 34 / 64]]) {
+    const e = mk({ v: 24, c: 131072, k, w: "Q4", d: false })(row);
+    const f = row.sl;
+    const want = 2 * f.kvh * f.hd * (f.gl * 131072 + (f.L - f.gl) * Math.min(131072, f.win)) * 2 * ratio;
+    assert.ok(Math.abs(e.kv - want) < 1, `${k}: ${e.kv} vs ${want}`);
+    assert.ok(e.kv < row.sl.L * f.kvh * f.hd * 2 * 2 * 131072 * ratio, "less than the plain full-attention figure");
+  }
+});
+
+// ---- 30 Nov: quick-check result links to the fit table and counts the click ----
+test("quick-check result carries the fit-table line and the qc-to-kv event", () => {
+  const t = fs.readFileSync(path.join(__dirname, "..", "quick-check", "index.html"), "utf8");
+  const res = /<section id="result"[\s\S]*?<\/section>/.exec(t)[0];
+  assert.ok(res.includes("Running models locally? Check if they fit your GPU →"));
+  assert.ok(/href="\.\.\/kv\/table\/[^"]*"/.test(res));
+  assert.ok(res.includes("qc-to-kv"));
+  assert.ok(!/<script/.test(res) && !/fetch\(|sendBeacon/.test(res));
+});

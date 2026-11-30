@@ -42,6 +42,8 @@ GPUS = [("rtx-3050-6gb", "RTX 3050 6GB", 6), ("rtx-4060-8gb", "RTX 4060 8GB", 8)
         ("rtx-3060-12gb", "RTX 3060 12GB", 12), ("rtx-4070-12gb", "RTX 4070 12GB", 12), ("rtx-4060-ti-16gb", "RTX 4060 Ti 16GB", 16),
         ("rtx-4080-16gb", "RTX 4080 16GB", 16), ("rtx-3090-24gb", "RTX 3090 24GB", 24), ("rtx-4090-24gb", "RTX 4090 24GB", 24),
         ("rtx-5090-32gb", "RTX 5090 32GB", 32)]
+HUBS = ["rtx-3050-6gb", "rtx-4060-8gb", "rtx-4070-12gb", "rtx-4080-16gb", "rtx-3090-24gb"]   # one card hub per memory tier (30 Nov 2026, F04)
+HUB_COLS = [(4096, "f16"), (32768, "f16"), (32768, "q8_0"), (131072, "f16")]
 BOX_IDS = {"Qwen/Qwen3-0.6B", "Qwen/Qwen2.5-1.5B-Instruct", "Qwen/Qwen3-1.7B", "Qwen/Qwen2.5-3B", "Qwen/Qwen3-4B", "openbmb/MiniCPM3-4B",
            "Qwen/Qwen2.5-7B-Instruct", "mistralai/Mistral-7B-v0.3", "Qwen/Qwen3-8B", "meta-llama/Llama-3.1-8B-Instruct",
            "ibm-granite/granite-3.1-8b-base", "mistralai/Mistral-Nemo-Base-2407", "Qwen/Qwen3-14B", "microsoft/phi-4", "Qwen/Qwen3-30B-A3B",
@@ -310,6 +312,55 @@ def page(m, gslug, gname, vram, meas, sel, sha, gen_on):
     return slug, body, title
 
 
+def hub_page(sel, gslug, gname, vram, meas, sha, gen_on):
+    """/kv/fit/<card>/ : every selected model at Q4 on one card. Each cell says measured (a run of ours) or calculated."""
+    canon = "%s/kv/fit/%s/" % (SITE, gslug)
+    title = "What runs on %s? %d open models" % (gname, len(sel))
+    rows, verdicts = [], {c: [] for c in HUB_COLS}
+    for m in sorted(sel, key=lambda m: (m["p"], m["id"])):
+        tds = []
+        for ctx, kv in HUB_COLS:
+            c = cell(m, vram, "Q4", ctx, kv, meas, gslug)
+            verdicts[(ctx, kv)].append(c["st"])
+            if c["meas"]:
+                st = c["meas"]["status"]
+                tds.append('<td class="%s" data-measured="%s">Measured: %s<span class="sub">calculated: %s, %s</span></td>'
+                           % ("fits" if st == "fits" else "no", E(st), E(MEAS_LABEL.get(st, st)), E(LABEL[c["st"]].lower()), g(c["total"])))
+            else:
+                tds.append('<td class="%s" data-calculated="%s">%s<span class="sub">calculated: %s</span></td>' % (c["st"], c["st"], LABEL[c["st"]], g(c["total"])))
+        rows.append('<tr><th><a href="../%s-on-%s/">%s</a><span class="sub">%g B</span></th>%s</tr>' % (m["slug"], gslug, E(short(m["id"])), m["p"], "".join(tds)))
+    counts = "".join("<li>%s, %s: %d fit, %d tight, %d do not fit</li>" % (ctx_label(ctx), kv, v.count("fits"), v.count("tight"), v.count("no"))
+                     for (ctx, kv), v in verdicts.items())
+    if any(cell(m, vram, "Q4", c, k, meas, gslug)["meas"] for m in sel for c, k in HUB_COLS):
+        basis = ("Cells that start with \"Measured\" are our runs of llama.cpp b12340 on an RTX 3050 Laptop GPU (6,143 MiB) at Q4_K_M weights, "
+                 "14 Nov 2026. Every other cell is calculated from the model's config.json.")
+    else:
+        basis = "Every figure on this page is calculated from each model's config.json. We have not measured this card."
+    utm = "?utm_source=site&utm_medium=fit&utm_campaign=hub-%s" % gslug
+    others = "".join('<a href="../%s/">%s</a>' % (h, E(n)) for h, n, v in GPUS if h in HUBS and h != gslug)
+    head = "".join("<th>%s context, %s KV</th>" % (ctx_label(c), k) for c, k in HUB_COLS)
+    body = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%(title)s</title>
+<meta name="description" content="%(n)d open models on %(gname)s at Q4 weights: which fit at 4K, 32K and 128K context. Each figure is labelled measured or calculated.">
+<link rel="canonical" href="%(canon)s">
+<script src="../../../assets/counter.js" defer></script>
+<style>%(css)s</style></head><body>
+<div class="bar"><a class="brand" href="../"><span class="logo">R</span>Fit pages</a><nav class="nav"><a href="../../table/">Fit table</a><a href="../../box/">3D box</a><a href="../../doctor/">Log Doctor</a></nav></div>
+<main><p class="kick">Rynaut · %(gname)s · %(vram)d GB</p><h1>%(title)s</h1>
+<p class="lead">Q4 weights, %(usable)s usable after a %(res).1f GiB reserve. %(basis)s</p>
+<h2>Calculated counts</h2><ul>%(counts)s</ul>
+<div style="overflow-x:auto"><table><thead><tr><th>Model</th>%(head)s</tr></thead><tbody>%(rows)s</tbody></table></div>
+<div class="links"><a class="btn" href="../../table/?v=%(vram)d&amp;c=32768&amp;k=f16&amp;w=Q4" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-table')">Open in the fit table</a><a class="btn" href="../../doctor/%(utm)s" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-doctor')">Check your own log</a><a class="btn em" href="%(pack)s%(utm)s" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-pack')">Fit Pack: measured runs, 6 GB card only</a></div>
+<h2>Other cards</h2><p class="chips">%(others)s</p>
+<p id="privacy-line" style="max-width:760px;margin:22px auto 8px;font-size:13px;line-height:1.5;opacity:.75;text-align:center">%(privacy)s</p>
+<p class="foot">%(tm)s "Does not fit" can mean a slow spill into system memory or an out-of-memory error. Data: Local Inference Atlas, models.json %(sha)s, generated %(gen)s.</p>
+</main></body></html>
+""" % {"title": E(title), "n": len(sel), "gname": E(gname), "canon": canon, "css": CSS, "vram": vram, "usable": g(usable_bytes(vram)), "res": RESERVE_GIB,
+       "basis": E(basis), "counts": counts, "head": head, "rows": "".join(rows), "utm": E(utm), "pack": PACK, "others": others, "privacy": PRIVACY,
+       "tm": TRADEMARK, "sha": sha[:16], "gen": E(str(gen_on))}
+    return body
+
+
 def index_page(sel, n_eligible, sha, gen_on, pages):
     rows = []
     for m in sel:
@@ -324,11 +375,12 @@ def index_page(sel, n_eligible, sha, gen_on, pages):
 <div class="bar"><a class="brand" href="./"><span class="logo">R</span>Fit pages</a><nav class="nav"><a href="../table/">Fit table</a><a href="../box/">3D box</a><a href="../doctor/">Log Doctor</a></nav></div>
 <main><p class="kick">Rynaut · %(pages)d pages</p><h1>Which GPU runs which open model?</h1>
 <p class="lead">One page per model and card: %(n)d models x %(g)d NVIDIA cards. Each shows fits, tight or doesn't fit at 4K, 32K and 128K context, f16 and q8_0 KV cache, at Q4 and Q8 weights. KV cost comes from each model's config.json; weights are an estimate. Cells marked measured come from our own llama.cpp runs on a 6 GB laptop GPU.</p>
+<p class="chips"><b>Start from your card:</b> %(hubs)s</p>
 <table><tbody>%(rows)s</tbody></table>
 <p class="foot">%(tm)s Selection: official makers only (the organisation that trained the model), with a computable KV figure and a known parameter count, up to %(max)dB parameters (%(el)d qualify in the Atlas); the models we ran ourselves first, then the most recently released, up to %(n)d; community fine-tunes and re-quantised uploads are left out. Sliding-window and hybrid-attention models use the Atlas KV formula, not plain grouped-query attention. Apple GPUs are not listed: unified memory has different usable limits that we have not measured. Data: Local Inference Atlas models.json (sha256 %(sha)s, generated %(gen)s).</p>
 <p id="privacy-line" style="max-width:760px;margin:22px auto 8px;font-size:13px;line-height:1.5;opacity:.75;text-align:center">%(privacy)s</p>
 </main></body></html>
-""" % {"n": len(sel), "site": SITE, "css": CSS, "pages": pages, "g": len(GPUS), "rows": "".join(rows), "max": MAX_PARAMS_B, "el": n_eligible, "sha": sha[:16], "gen": E(str(gen_on)), "privacy": PRIVACY, "tm": TRADEMARK}
+""" % {"hubs": "".join('<a href="%s/">%s</a>' % (s, E(n)) for s, n, v in GPUS if s in HUBS), "n": len(sel), "site": SITE, "css": CSS, "pages": pages, "g": len(GPUS), "rows": "".join(rows), "max": MAX_PARAMS_B, "el": n_eligible, "sha": sha[:16], "gen": E(str(gen_on)), "privacy": PRIVACY, "tm": TRADEMARK}
 
 
 def build(atlas: Path, out: Path = HERE):
@@ -347,9 +399,13 @@ def build(atlas: Path, out: Path = HERE):
     for d in out.glob("*-on-*"):                  # pages of models that dropped out of the selection must not linger
         if d.is_dir() and d.name not in set(urls):
             shutil.rmtree(d)
+    for gslug, gname, vram in GPUS:
+        if gslug in HUBS:
+            (out / gslug).mkdir(parents=True, exist_ok=True)
+            (out / gslug / "index.html").write_text(hub_page(sel, gslug, gname, vram, meas, sha, gen_on), encoding="utf-8", newline="\n")
     (out / "index.html").write_text(index_page(sel, n_el, sha, gen_on, len(urls)), encoding="utf-8", newline="\n")
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', "  <url><loc>%s/kv/fit/</loc></url>" % SITE]
-    sm += ["  <url><loc>%s/kv/fit/%s/</loc></url>" % (SITE, u) for u in urls]
+    sm += ["  <url><loc>%s/kv/fit/%s/</loc></url>" % (SITE, u) for u in HUBS + urls]
     sm.append("</urlset>")
     (out / "sitemap.xml").write_text("\n".join(sm) + "\n", encoding="utf-8", newline="\n")
     return sel, urls

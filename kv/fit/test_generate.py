@@ -37,7 +37,7 @@ class EveryPage(unittest.TestCase):
             self.assertTrue((OUT / u / "index.html").is_file(), u)
         self.assertTrue((OUT / "index.html").is_file())
         sm = (OUT / "sitemap.xml").read_text(encoding="utf-8")
-        self.assertEqual(sm.count("<loc>"), 301)
+        self.assertEqual(sm.count("<loc>"), 306)   # index + 300 model pages + 5 card hubs
         for u in URLS:
             self.assertIn("<loc>%s/kv/fit/%s/</loc>" % (G.SITE, u), sm)
 
@@ -151,6 +151,56 @@ class SpotChecksAgainstFitTable(unittest.TestCase):
                 self.assertEqual(got, ft_status, mid)
             checked += 1
         self.assertEqual(checked, 5)
+
+
+class CardHubs(unittest.TestCase):
+    """One hub per memory tier for F04 (30 Nov 2026): /kv/fit/<card>/ with every figure labelled measured or calculated."""
+    def test_five_hubs_listed_in_index_and_sitemap(self):
+        self.assertEqual(G.HUBS, ["rtx-3050-6gb", "rtx-4060-8gb", "rtx-4070-12gb", "rtx-4080-16gb", "rtx-3090-24gb"])
+        index = (OUT / "index.html").read_text(encoding="utf-8")
+        sm = (OUT / "sitemap.xml").read_text(encoding="utf-8")
+        for s in G.HUBS:
+            self.assertTrue((OUT / s / "index.html").is_file(), s)
+            self.assertIn('href="%s/"' % s, index)
+            self.assertIn("<loc>%s/kv/fit/%s/</loc>" % (G.SITE, s), sm)
+
+    def test_every_model_linked_with_canonical_title_privacy(self):
+        for s in G.HUBS:
+            t = read(s)
+            self.assertIn("<title>What runs on %s? %d open models</title>" % (GNAME[s], len(SEL)), t)
+            self.assertIn('<link rel="canonical" href="%s/kv/fit/%s/">' % (G.SITE, s), t)
+            for m in SEL:
+                self.assertIn('href="../%s-on-%s/"' % (m["slug"], s), t)
+            for needle in ('href="../../table/?v=%d' % GB[s], 'href="../../doctor/', G.PACK, G.TRADEMARK, "../../../assets/counter.js"):
+                self.assertIn(needle, t, s + " " + needle)
+            self.assertEqual(t.count('<p id="privacy-line"'), 1)
+            self.assertNotRegex(t, r"geolocation|getUserMedia|fetch\(|XMLHttpRequest")
+
+    def test_labels_every_cell_and_measured_only_with_a_row(self):
+        for s in G.HUBS:
+            t = read(s)
+            cells = len(SEL) * len(G.HUB_COLS)
+            measured = len(re.findall(r'data-measured="', t))
+            calculated = len(re.findall(r'data-calculated="', t))
+            self.assertEqual(measured + calculated, cells, s)
+            want = sum(1 for m in SEL for ctx, kv in G.HUB_COLS if s == G.MEASURED_GPU and (m["id"], ctx, kv) in MEAS)
+            self.assertEqual(measured, want, s)
+            if s != G.MEASURED_GPU:
+                self.assertIn("We have not measured this card", t)
+            else:
+                self.assertGreater(measured, 0)
+
+    def test_counts_match_the_cells(self):
+        for s in G.HUBS:
+            t = read(s)
+            for ctx, kv in G.HUB_COLS:
+                st = [G.cell(m, GB[s], "Q4", ctx, kv, MEAS, s)["st"] for m in SEL]
+                line = "%s, %s: %d fit, %d tight, %d do not fit" % (G.ctx_label(ctx), kv, st.count("fits"), st.count("tight"), st.count("no"))
+                self.assertIn(line, t, s)
+
+    def test_pack_is_described_as_6gb_only(self):
+        for s in G.HUBS:
+            self.assertIn("6 GB card only", read(s))
 
 
 class Selection(unittest.TestCase):

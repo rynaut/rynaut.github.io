@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stale Fact Tester — Why Vector Search Returns Expired Facts | Rynaut</title>
+<title>Stale Memory Explorer — Why Vector Search Returns Expired Facts | Rynaut</title>
 <meta name="description" content="Paste an old fact, a new fact, and a question. Compute cosine similarity in your browser (all-MiniLM-L6-v2). Your inputs never leave your browser; the page counts visits and runs, with no cookies, toggle a bi-temporal valid-time & transaction-time filter, and watch the valid fact win.">
 <style>
   :root {
@@ -430,7 +430,7 @@
     color: #334155;
   }
 
-  /* CTA Card: Memory Contract Checker */
+  /* CTA card */
   .cta-card {
     background: var(--navy);
     color: #FFFFFF;
@@ -520,7 +520,7 @@
 <div class="container">
   <header>
     <div class="eyebrow">RYNAUT // S02E02 REPRODUCIBLE LAB · CONSTRUCTED EXAMPLE</div>
-    <h1>Stale Fact Tester: Vector Similarity vs. Bi-Temporal Truth</h1>
+    <h1>Stale Memory Explorer: Vector Similarity vs. Bi-Temporal Truth</h1>
     <p class="subtitle">Paste an old fact, a new fact, and a question. See why raw cosine similarity returns expired answers—then enforce both <code>Valid Time [t_valid_start, t_valid_end)</code> and <code>Transaction Time [t_tx_start, t_tx_end)</code>.</p>
     <div class="privacy-pill" id="engine-status">
       ● Engine: Verified all-MiniLM-L6-v2 (384-d exact precomputed · 100% in-browser · zero data uploaded)
@@ -668,17 +668,14 @@
     </p>
   </section>
 
-  <!-- Conversion Bridge: Memory Contract Checker -->
+  <!-- Conversion Bridge -->
   <section class="cta-card" id="cta-panel">
     <span class="cta-badge" id="cta-badge">GAP FOUND IN UNFILTERED VECTOR RETRIEVAL</span>
     <div class="cta-title">Enforce Temporal &amp; State Contracts Before Context Assembly</div>
     <p class="cta-desc">
-      In the ICLR 2025 LongMemEval benchmark (Wu et al., arXiv:2410.10813), systems suffered a 30% accuracy drop across sustained interactions when old and updated facts competed in memory. Use the <strong>Memory Contract Checker</strong> to audit validity intervals, transaction timestamps, and supersession rules in your stack.
+      In the ICLR 2025 LongMemEval benchmark (Wu et al., arXiv:2410.10813), systems suffered a 30% accuracy drop across sustained interactions when old and updated facts competed in memory.
     </p>
     <div class="cta-actions">
-      <a class="cta-link" id="cta-memory-contract-checker" href="https://rynaut.gumroad.com/l/memory-contract-checker" target="_blank" rel="noopener">
-        Get Memory Contract Checker →
-      </a>
       <button type="button" class="secondary-btn" id="btn-load-wasm">
         Load Full In-Browser ONNX Model (transformers.js)
       </button>
@@ -1078,8 +1075,8 @@
         elVerdictKicker.style.color = '#0F766E';
         elVerdictKicker.textContent = '✓ BI-TEMPORAL CONTRACT ENFORCED // RIGHT FACT WINS';
         elVerdictHeadline.textContent = `Runtime Filtered Expired Fact A → Fact B (${cosNew2dp}) Wins Cleanly`;
-        elVerdictDetail.textContent = `Predicate t_query ∈ [t_valid_start, t_valid_end) ∧ t_tx ∈ [t_tx_start, t_tx_end) excluded Fact A (${oldStart}..${oldEnd}) before ranking. Enforce this boundary in production with the Memory Contract Checker below.`;
-        elCtaBadge.textContent = 'GAP RESOLVED BY BI-TEMPORAL PREDICATE · AUDIT YOUR STACK';
+        elVerdictDetail.textContent = `Predicate t_query ∈ [t_valid_start, t_valid_end) ∧ t_tx ∈ [t_tx_start, t_tx_end) excluded Fact A (${oldStart}..${oldEnd}) before ranking. Enforce this boundary in production.`;
+        elCtaBadge.textContent = 'GAP RESOLVED BY BI-TEMPORAL PREDICATE · SEE WHAT YOUR AGENT FORGETS';
       } else if (oldState.active && !newState.active) {
         elCardNew.classList.add('filtered-out');
         elCardOld.classList.add('winner-valid');

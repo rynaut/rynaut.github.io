@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://rynaut.github.io/kv/fit/</loc></url>
+  <url><loc>https://rynaut.github.io/kv/fit/rtx-3050-6gb/</loc></url>
+  <url><loc>https://rynaut.github.io/kv/fit/rtx-4060-8gb/</loc></url>
+  <url><loc>https://rynaut.github.io/kv/fit/rtx-4070-12gb/</loc></url>
+  <url><loc>https://rynaut.github.io/kv/fit/rtx-4080-16gb/</loc></url>
+  <url><loc>https://rynaut.github.io/kv/fit/rtx-3090-24gb/</loc></url>
   <url><loc>https://rynaut.github.io/kv/fit/qwen2-5-1-5b-instruct-on-rtx-3050-6gb/</loc></url>
   <url><loc>https://rynaut.github.io/kv/fit/qwen2-5-1-5b-instruct-on-rtx-4060-8gb/</loc></url>
   <url><loc>https://rynaut.github.io/kv/fit/qwen2-5-1-5b-instruct-on-rtx-3080-10gb/</loc></url>
