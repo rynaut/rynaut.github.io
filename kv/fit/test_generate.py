@@ -117,7 +117,7 @@ class SpotChecksAgainstFitTable(unittest.TestCase):
         out = {}
         for tr in re.findall(r"<tr><th>(\d+)K context</th>(.*?)</tr>", tbl, re.S):
             ctx = int(tr[0]) * 1024
-            tds = re.findall(r'<td class="(\w+)"[^>]*>(\w+|Doesn.t fit)<span class="sub">([\d.]+) GiB of ([\d.]+) GiB</span>', tr[1])
+            tds = re.findall(r'<td class="(\w+)"[^>]*>([^<]+)<span class="sub">(?:calculated: )?([\d.]+) GiB of ([\d.]+) GiB', tr[1])
             out[ctx] = {"f16": tds[0], "q8_0": tds[1]}
         return out
 
@@ -141,6 +141,8 @@ class SpotChecksAgainstFitTable(unittest.TestCase):
                     # same verdict rule as the site's table page
                     usable = (GB[gslug] - G.RESERVE_GIB) * G.GiB
                     exp = "no" if want_total * G.GiB > usable else "tight" if want_total * G.GiB > 0.9 * usable else "fits"
+                    if gslug == G.MEASURED_GPU:                     # the run decides the cell; the calculated total stays beside it
+                        exp = "fits" if MEAS[(mid, ctx, kv)]["status"] == "fits" else "no"
                     self.assertEqual(st, exp)
             if gslug == G.MEASURED_GPU:
                 t = read("%s-on-%s" % (m["slug"], gslug))
@@ -201,6 +203,126 @@ class CardHubs(unittest.TestCase):
     def test_pack_is_described_as_6gb_only(self):
         for s in G.HUBS:
             self.assertIn("6 GB card only", read(s))
+
+
+RUN = {"fits": "fits", "spills": "spills into shared memory", "OOM": "out of memory"}
+
+
+def visible(fragment):
+    return " ".join(re.sub(r"<[^>]+>", " ", fragment).replace("&#x27;", "'").split())
+
+
+def q_table(page, wq):
+    """{(ctx, kv): (css class, main label, whole cell text)} for one weights table."""
+    table = re.search(r"<h2>%s weights</h2><table>(.*?)</table>" % wq, page, re.S).group(1)
+    out = {}
+    for ctx, cells in re.findall(r"<tr><th>(\d+)K context</th>(.*?)</tr>", table, re.S):
+        for kv, (cls, body) in zip(("f16", "q8_0"), re.findall(r'<td class="(\w+)"[^>]*>(.*?)</td>', cells, re.S)):
+            out[(int(ctx) * 1024, kv)] = (cls, visible(body.split("<span")[0]), visible(body))
+    return out
+
+
+def headline(page):
+    cls, body = re.search(r'<span class="verdict ([\w-]+)">(.*?)</span>', page, re.S).groups()
+    return cls, visible(body)
+
+
+class MeasuredOverrides(unittest.TestCase):
+    """1 Dec 2026: where we ran the cell on the 6 GB card, the run is the headline; a calculation never contradicts it unlabelled."""
+    def measured_models(self):
+        ran = {k[0] for k in MEAS}
+        return [m for m in SEL if m["id"] in ran]
+
+    def page_6gb(self, mid):
+        m = next(x for x in SEL if x["id"] == mid)
+        return read("%s-on-%s" % (m["slug"], G.MEASURED_GPU))
+
+    def test_headline_is_the_run_wherever_one_exists_and_nowhere_else(self):
+        for m in SEL:
+            for s, n, v in G.GPUS:
+                cls, text = headline(read("%s-on-%s" % (m["slug"], s)))
+                row = MEAS.get((m["id"], 32768, "f16")) if s == G.MEASURED_GPU else None
+                if row:
+                    self.assertEqual(text, "Measured: %s at Q4, 32K context, f16 KV" % RUN[row["status"]], m["id"])
+                    self.assertEqual(cls, "v-fits" if row["status"] == "fits" else "v-no", m["id"])
+                else:
+                    self.assertNotIn("Measured", text, m["id"] + " " + s)
+
+    def test_a_contradicted_calculation_is_said_under_the_headline(self):
+        t = self.page_6gb("openbmb/MiniCPM3-4B")
+        self.assertIn("A calculation from config.json says this fits. Our run contradicts it.", t)
+        for mid in ("meta-llama/Llama-3.1-8B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct"):
+            self.assertNotIn("Our run contradicts it", self.page_6gb(mid), mid)
+
+    def test_q4_cells_lead_with_the_run(self):
+        for m in self.measured_models():
+            cells = q_table(self.page_6gb(m["id"]), "Q4")
+            for key, (cls, label, whole) in cells.items():
+                st = MEAS[(m["id"], *key)]["status"]
+                self.assertEqual(label, "Measured: " + RUN[st], "%s %s" % (m["id"], key))
+                self.assertEqual(cls, "fits" if st == "fits" else "no", "%s %s" % (m["id"], key))
+                self.assertIn("calculated:", whole)
+        bad = q_table(self.page_6gb("openbmb/MiniCPM3-4B"), "Q4")[(32768, "q8_0")][2]
+        self.assertIn("our run contradicts this", bad)
+
+    def test_q8_never_fits_where_the_run_says_it_cannot(self):
+        for m in self.measured_models():
+            cells = q_table(self.page_6gb(m["id"]), "Q8")
+            for key, (cls, label, whole) in cells.items():
+                r = MEAS[(m["id"], *key)]
+                if r["status"] != "fits":
+                    self.assertEqual((cls, label), ("no", "Doesn't fit"), "%s %s" % (m["id"], key))
+                    self.assertIn("smaller Q4 file", whole)
+                elif cls != "no":
+                    total = G.weights_bytes(m, "Q8") + r["kv_buffer_mib"] * 2 ** 20
+                    self.assertLessEqual(total, G.usable_bytes(6), "%s %s" % (m["id"], key))
+        cls, label, whole = q_table(self.page_6gb("openbmb/MiniCPM3-4B"), "Q8")[(4096, "f16")]
+        self.assertEqual((cls, label), ("no", "Doesn't fit"))
+        self.assertIn("KV buffer we measured (3,100 MiB)", whole)
+
+    def test_lead_sentence_names_a_context_that_ran(self):
+        for m in self.measured_models():
+            t = visible(self.page_6gb(m["id"]))
+            self.assertNotIn("does not exceed the limit", t, m["id"])
+            hit = re.search(r"In our runs at Q4, the largest context in the grid that fitted is (\d+)K \((\w+) KV cache\)", t)
+            self.assertTrue(hit, m["id"])
+            self.assertEqual(MEAS[(m["id"], int(hit.group(1)) * 1024, hit.group(2))]["status"], "fits", m["id"])
+        self.assertIn("fitted is 4K (f16 KV cache)", visible(self.page_6gb("openbmb/MiniCPM3-4B")))
+
+    def test_description_and_questions_report_the_runs(self):
+        for m in self.measured_models():
+            t = self.page_6gb(m["id"])
+            desc = re.search(r'<meta name="description" content="([^"]*)"', t).group(1)
+            st = MEAS[(m["id"], 4096, "f16")]["status"]
+            self.assertIn("at 4K: %s in our run" % {"fits": "fits", "spills": "spills", "OOM": "out of memory"}[st], desc, m["id"])
+            ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', t, re.S).group(1).replace("<\\/", "</"))
+            answers = [q["acceptedAnswer"]["text"] for q in ld["mainEntity"]]
+            for a in answers:
+                self.assertNotRegex(a, r"\((Fits|Tight|Doesn't fit)\b", m["id"])
+                self.assertIn("our", a.lower(), m["id"])
+        answers = visible(self.page_6gb("openbmb/MiniCPM3-4B"))
+        self.assertIn("32K context ran out of memory", answers)
+        self.assertIn("with q8_0 it ran out of memory", answers)
+
+    def test_the_formula_gap_is_stated_only_where_there_is_one(self):
+        line = "llama.cpp allocated a 3,100 MiB KV cache buffer at 4K with f16, where the calculation from config.json gives 139.5 MiB"
+        self.assertIn(line, visible(self.page_6gb("openbmb/MiniCPM3-4B")))
+        for mid in ("meta-llama/Llama-3.1-8B-Instruct", "allenai/OLMoE-1B-7B-0924", "Qwen/Qwen2.5-1.5B-Instruct"):
+            self.assertNotIn("where the calculation from config.json gives", visible(self.page_6gb(mid)), mid)
+
+    def test_hub_counts_use_the_runs(self):
+        t = read("rtx-3050-6gb")
+        for line in ("32K, f16: 8 fit, 2 tight, 20 do not fit", "32K, q8_0: 12 fit, 0 tight, 18 do not fit"):
+            self.assertIn(line, t)
+        self.assertIn("a measured run replaces the calculation", t)
+        self.assertIn("our run contradicts this", t)
+        for s in G.HUBS[1:]:
+            self.assertIn("<h2>Calculated counts</h2>", read(s))
+
+    def test_measured_cells_are_not_struck_through(self):
+        for page in [self.page_6gb(m["id"]) for m in self.measured_models()] + [read("rtx-3050-6gb")]:
+            for tag in re.findall(r'<td class="no" data-(?:measured|override)[^>]*>', page):
+                self.assertIn("text-decoration:none", tag)
 
 
 class Selection(unittest.TestCase):

@@ -6,6 +6,10 @@ Every number on a page is computed here from that data; no page text is generate
 (kv/table/index.html): weights = parameters x bytes per parameter (Q4 0.6, Q8 1.07: an estimate), KV = the Atlas formula for the model's attention type (per-token bytes x context; sliding-window and hybrid rows use their own formulas)
 (q8_0 = 34/64 of f16 here, as in fit_table.py; the table page still uses 0.5), usable memory = card memory - 0.3 GiB, 'tight' above 90 % of usable.
 
+Measured over calculated (1 Dec 2026): on the 6 GB card a run decides the headline, the Q4 cells, the lead sentence, the questions and the hub
+counts; the calculation stays beside it, labelled, and says so when the run contradicts it. A Q8 cell cannot show "fits" where the smaller Q4 file
+did not, or where the KV buffer we measured leaves no room.
+
 Usage:  python generate.py [--atlas PATH_TO_ATLAS_DATA_DIR]      (default ../../../local-inference-atlas/data)
 Model selection (stated on the index page): models with a computable KV figure and a known parameter count, at most 72B parameters;
 the models we ran ourselves first, then the most recently released, up to 30. Apple GPUs are excluded: unified memory has different usable limits that we have not measured.
@@ -24,6 +28,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SITE = "https://rynaut.github.io"
 GiB = 2 ** 30
+MIB = 2 ** 20
+KV_GAP = 0.03                                   # a measured KV buffer further than this from the formula replaces the formula
 WB = {"Q4": 0.6, "Q8": 1.07}                    # bytes per parameter, as in kv/table/index.html
 KV_BYTES = {"f16": 1.0, "q8_0": 34 / 64}         # q8_0 block = 34 bytes per 32 values vs 64 for f16: the rule in fit_table.py and Log Doctor, matched by our runs within 3 % (kv/table/index.html still uses 0.5)
 CTXS = [4096, 32768, 131072]
@@ -142,12 +148,35 @@ def classify(total, usable):
 def cell(m, vram, wq, ctx, kv, meas, gpu_slug):
     w, k = weights_bytes(m, wq), kv_bytes(m, ctx, kv)
     u = usable_bytes(vram)
-    c = {"w": w, "k": k, "total": w + k, "usable": u, "st": classify(w + k, u), "meas": None}
-    if gpu_slug == MEASURED_GPU and wq == "Q4":
-        r = meas.get((m["id"], ctx, kv))
-        if r:
-            c["meas"] = {"status": r["status"], "buffers_mib": r.get("device_buffers_mib")}
+    calc = classify(w + k, u)
+    # "calc" is the verdict from config.json alone; "st" is what the page leads with: our run wherever one decides the cell
+    c = {"w": w, "k": k, "total": w + k, "usable": u, "calc": calc, "st": calc, "meas": None, "why": None, "run": None}
+    r = meas.get((m["id"], ctx, kv)) if gpu_slug == MEASURED_GPU else None
+    if not r:
+        return c
+    if wq == "Q4":
+        c["meas"] = {"status": r["status"], "buffers_mib": r.get("device_buffers_mib")}
+        c["st"] = "fits" if r["status"] == "fits" else "no"
+    elif r["status"] != "fits":                                            # Q8 weights are larger than the Q4 file we ran
+        c.update(st="no", why="smaller-run", run=r)
+    elif r.get("kv_buffer_mib") and abs(r["kv_buffer_mib"] * MIB - k) > KV_GAP * k:
+        c.update(st=classify(w + r["kv_buffer_mib"] * MIB, u), why="run-kv", run=r)
     return c
+
+
+def contradicts(c):
+    """True when the run and the calculation fall on different sides of "fits"."""
+    return bool(c["meas"]) and (c["calc"] != "no") != (c["meas"]["status"] == "fits")
+
+
+def kv_gap_line(m, meas, gslug):
+    """One sentence when llama.cpp's measured KV buffer at 4K f16 is not what config.json predicts; otherwise empty."""
+    r = meas.get((m["id"], 4096, "f16")) if gslug == MEASURED_GPU else None
+    k = kv_bytes(m, 4096, "f16")
+    if not r or not r.get("kv_buffer_mib") or abs(r["kv_buffer_mib"] * MIB - k) <= KV_GAP * k:
+        return ""
+    return ("llama.cpp allocated a %s MiB KV cache buffer at 4K with f16, where the calculation from config.json gives %.1f MiB, "
+            "so calculated figures for this model are too low on the build we ran." % (format(round(r["kv_buffer_mib"]), ","), k / MIB))
 
 
 def g(x):
@@ -156,6 +185,7 @@ def g(x):
 
 LABEL = {"fits": "Fits", "tight": "Tight", "no": "Doesn't fit"}
 MEAS_LABEL = {"fits": "fits", "spills": "spills into shared memory", "OOM": "out of memory"}
+SHORT_RUN = {"fits": "fits", "spills": "spills", "OOM": "out of memory"}
 
 
 def ctx_label(c):
@@ -211,7 +241,35 @@ def kv_input_row(m):
         format(m["b"], ","), E(m["att"] or "n/a"), ": full-attention layers only, recurrent state not counted" if m["att"] == "hybrid" else "", E(m["commit"] or "n/a"))
 
 
+def ran_phrase(r):
+    mib = format(round(r["device_buffers_mib"]), ",") if r.get("device_buffers_mib") else None
+    if r["status"] == "OOM" or not mib:
+        return {"fits": "fitted", "spills": "spilled into shared memory", "OOM": "ran out of memory"}[r["status"]]
+    if r["status"] == "fits":
+        return "fitted, with %s MiB of device buffers" % mib
+    return "spilled into shared memory, with %s MiB of buffers on a 6,143 MiB card" % mib
+
+
+def faq_measured(m, gname, meas, gslug):
+    name = short(m["id"])
+    r4, r32, q32 = (meas[(m["id"], c, k)] for c, k in ((4096, "f16"), (32768, "f16"), (32768, "q8_0")))
+    gap = kv_gap_line(m, meas, gslug)
+    a1 = ("In our runs at Q4_K_M weights with an f16 KV cache, 4K context %s; 32K context %s. "
+          "llama.cpp b12340 on an RTX 3050 6GB Laptop GPU, one run each." % (ran_phrase(r4), ran_phrase(r32)))
+    a2 = "In our run at 32K context with an f16 KV cache and Q4_K_M weights, it %s." % ran_phrase(r32)
+    if r32.get("kv_buffer_mib"):
+        a2 += " The KV cache buffer was %s MiB." % format(round(r32["kv_buffer_mib"]), ",")
+    a2 += " " + (gap or "The calculation from config.json gives %s for that KV cache." % g(kv_bytes(m, 32768, "f16")))
+    a3 = "In our runs at 32K context, with an f16 KV cache it %s, and with q8_0 it %s." % (ran_phrase(r32), ran_phrase(q32))
+    if gap:
+        a3 += " " + gap
+    return [("Can %s run on %s?" % (name, gname), a1), ("How much VRAM does %s need at 32K context?" % name, a2),
+            ("Does a q8_0 KV cache help %s on %s?" % (name, gname), a3)]
+
+
 def faq(m, gname, vram, meas, gslug):
+    if gslug == MEASURED_GPU and all((m["id"], c, k) in meas for c, k in ((4096, "f16"), (32768, "f16"), (32768, "q8_0"))):
+        return faq_measured(m, gname, meas, gslug)
     q4_32 = cell(m, vram, "Q4", 32768, "f16", meas, gslug)
     q4_32q = cell(m, vram, "Q4", 32768, "q8_0", meas, gslug)
     q4_4 = cell(m, vram, "Q4", 4096, "f16", meas, gslug)
@@ -233,13 +291,27 @@ def grid(m, vram, wq, meas, gslug, tgt):
         tds = []
         for kv in ("f16", "q8_0"):
             c = cell(m, vram, wq, ctx, kv, meas, gslug)
-            extra = ""
-            attr = ""
+            main, extra, attr = LABEL[c["st"]], "", ""
+            sub = "%s of %s" % (g(c["total"]), g(c["usable"]))
             if c["meas"]:
                 s = c["meas"]
-                extra = '<span class="m">measured: %s%s</span>' % (E(MEAS_LABEL.get(s["status"], s["status"])), (" (%s MiB device buffers)" % format(round(s["buffers_mib"]), ",")) if s["buffers_mib"] else "")
                 attr = ' data-measured="%s"' % E(s["status"])
-            tds.append('<td class="%s"%s>%s<span class="sub">%s of %s</span>%s</td>' % (c["st"], attr, LABEL[c["st"]], g(c["total"]), g(c["usable"]), extra))
+                main = "Measured: %s" % E(MEAS_LABEL[s["status"]])
+                sub = "calculated: %s, %s%s" % (sub, LABEL[c["calc"]].lower(), ": our run contradicts this" if contradicts(c) else "")
+                if s["buffers_mib"] and s["status"] != "OOM":                 # after an out-of-memory error the figure is partial
+                    extra = '<span class="m">%s MiB device buffers</span>' % format(round(s["buffers_mib"]), ",")
+            elif c["why"]:
+                attr = ' data-override="%s"' % c["why"]
+                sub = "calculated: %s, %s" % (sub, LABEL[c["calc"]].lower())
+                if c["why"] == "smaller-run":
+                    reason = "our smaller Q4 file: %s" % MEAS_LABEL[c["run"]["status"]]
+                else:
+                    kv_mib = c["run"]["kv_buffer_mib"]
+                    reason = "with the KV buffer we measured (%s MiB): %s of %s" % (format(round(kv_mib), ","), g(c["w"] + kv_mib * MIB), g(c["usable"]))
+                extra = '<span class="m">%s</span>' % E(reason)
+            if attr and c["st"] == "no":
+                attr += ' style="text-decoration:none"'
+            tds.append('<td class="%s"%s>%s<span class="sub">%s</span>%s</td>' % (c["st"], attr, main, sub, extra))
         rows.append("<tr><th>%s context</th>%s</tr>" % (ctx_label(ctx), "".join(tds)))
     return "<table><thead><tr><th>%s weights</th><th>f16 KV cache</th><th>q8_0 KV cache</th></tr></thead><tbody>%s</tbody></table>" % (wq, "".join(rows))
 
@@ -260,11 +332,21 @@ def page(m, gslug, gname, vram, meas, sel, sha, gen_on):
         if best:
             break
     lead = ("%s with Q4 weights needs about %s for the weights alone. %s has %d GB, so %s usable after a %.1f GiB reserve. " % (name, g(head["w"]), gname, vram, g(head["usable"]), RESERVE_GIB))
-    if best:
+    ran = any(cell(m, vram, "Q4", c, k, meas, gslug)["meas"] for c in CTXS for k in KV_BYTES)
+    if ran:
+        lead += ("In our runs at Q4, the largest context in the grid that fitted is %s (%s KV cache)." % (ctx_label(best[0]), best[1])
+                 if best else "No context in the grid fitted in our runs at Q4.")
+    elif best:
         lead += "The largest context in the grid that does not exceed the limit at Q4 is %s with a %s KV cache." % (ctx_label(best[0]), best[1])
     else:
         lead += "Even a 4K context with a q8_0 KV cache does not fit at Q4."
     desc = "%s %s at 4K: %s. All numbers computed from config.json; browser tools linked." % (title, "Q4 weights", LABEL[head4["st"]])
+    if head4["meas"]:
+        desc = ("%s Q4 weights at 4K: %s in our run. Other figures are computed from config.json; browser tools linked."
+                % (title, SHORT_RUN[head4["meas"]["status"]]))
+    verdict = "Measured: %s" % MEAS_LABEL[head["meas"]["status"]] if head["meas"] else LABEL[head["st"]]
+    clash = ('<p class="lead">A calculation from config.json says this %s. Our run contradicts it.</p>'
+             % ("does not fit" if head["calc"] == "no" else "fits")) if contradicts(head) else ""
     qs = faq(m, gname, vram, meas, gslug)
     ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in qs]}
     tbl = "../../table/?v=%d&c=32768&k=f16&w=Q4&m=%s" % (vram, m["id"])
@@ -273,8 +355,12 @@ def page(m, gslug, gname, vram, meas, sel, sha, gen_on):
     others_gpu = "".join('<a href="../%s-on-%s/">%s</a>' % (m["slug"], s, E(n)) for s, n, v in GPUS if s != gslug)
     others_model = "".join('<a href="../%s-on-%s/">%s</a>' % (o["slug"], gslug, E(short(o["id"]))) for o in sel if o["id"] != m["id"])
     measured_note = ""
-    if any(cell(m, vram, "Q4", c, k, meas, gslug)["meas"] for c in CTXS for k in KV_BYTES):
-        measured_note = '<p class="lead">Cells marked "measured" are runs of llama.cpp b12340 on an RTX 3050 Laptop GPU (6,143 MiB) at Q4_K_M weights; the rest is computed.</p>'
+    if ran:
+        measured_note = ('<p class="lead">Cells that start with "Measured" are runs of llama.cpp b12340 on an RTX 3050 Laptop GPU (6,143 MiB) '
+                         'at Q4_K_M weights, one run each; the rest is computed.</p>')
+        gap = kv_gap_line(m, meas, gslug)
+        if gap:
+            measured_note += '<p class="lead">%s</p>' % E(gap)
     faq_html = "".join("<h3 style=\"font-size:14px;margin:14px 0 2px\">%s</h3><p style=\"margin:0\">%s</p>" % (E(q), E(a)) for q, a in qs)
     body = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%(title)s</title>
@@ -285,9 +371,9 @@ def page(m, gslug, gname, vram, meas, sel, sha, gen_on):
 <style>%(css)s</style></head><body>
 <div class="bar"><a class="brand" href="../"><span class="logo">R</span>Fit pages</a><nav class="nav"><a href="../../table/">Fit table</a><a href="../../box/">3D box</a><a href="../../doctor/">Log Doctor</a></nav></div>
 <main>
-<p class="kick">Rynaut · %(gname)s · computed from config.json</p>
+<p class="kick">Rynaut · %(gname)s · %(basis)s</p>
 <h1>%(title)s</h1>
-<span class="verdict v-%(st)s">%(stl)s at Q4, 32K context, f16 KV</span>
+<span class="verdict v-%(st)s">%(stl)s at Q4, 32K context, f16 KV</span>%(clash)s
 <p class="lead">%(lead)s</p>
 <h2>Q4 weights</h2>%(g4)s
 <h2>Q8 weights</h2>%(g8)s
@@ -303,7 +389,7 @@ def page(m, gslug, gname, vram, meas, sel, sha, gen_on):
 <p class="foot">%(tm)s Context beyond what the model was trained for is not checked. "Doesn't fit" can mean a slow spill into system memory or an out-of-memory error; Log Doctor tells them apart from a real log. Weights are an estimate; real GGUF sizes differ. Data: Local Inference Atlas models.json (sha256 %(sha)s, generated %(gen)s). By Rynaut.</p>
 </main></body></html>
 """ % {"title": E(title), "desc": E(desc), "canon": canon, "ld": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"), "css": CSS, "gname": E(gname),
-       "st": head["st"], "stl": LABEL[head["st"]], "lead": E(lead), "g4": grid(m, vram, "Q4", meas, gslug, None), "g8": grid(m, vram, "Q8", meas, gslug, None),
+       "st": head["st"], "stl": E(verdict) if head["meas"] else verdict, "clash": clash, "basis": "6 GB runs and calculation" if ran else "computed from config.json", "lead": E(lead), "g4": grid(m, vram, "Q4", meas, gslug, None), "g8": grid(m, vram, "Q8", meas, gslug, None),
        "mnote": measured_note, "tbl": E(tbl), "boxlink": ('<a class="btn" href="%s" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent(\'fit-to-box\')">See it in 3D</a>' % E(box)) if box else "",
        "slug": slug, "pack": PACK, "utm": E(utm), "p": ("%g" % m["p"]), "moe": "", "kvrow": kv_input_row(m),
        "att": E(m["att"] or "n/a"), "commit": E(m["commit"] or "n/a"), "vram": vram, "res": RESERVE_GIB, "usable": g(usable_bytes(vram)),
@@ -324,8 +410,9 @@ def hub_page(sel, gslug, gname, vram, meas, sha, gen_on):
             verdicts[(ctx, kv)].append(c["st"])
             if c["meas"]:
                 st = c["meas"]["status"]
-                tds.append('<td class="%s" data-measured="%s">Measured: %s<span class="sub">calculated: %s, %s</span></td>'
-                           % ("fits" if st == "fits" else "no", E(st), E(MEAS_LABEL.get(st, st)), E(LABEL[c["st"]].lower()), g(c["total"])))
+                tds.append('<td class="%s" data-measured="%s"%s>Measured: %s<span class="sub">calculated: %s, %s%s</span></td>'
+                           % (c["st"], E(st), ' style="text-decoration:none"' if c["st"] == "no" else "", E(MEAS_LABEL[st]),
+                              E(LABEL[c["calc"]].lower()), g(c["total"]), ": our run contradicts this" if contradicts(c) else ""))
             else:
                 tds.append('<td class="%s" data-calculated="%s">%s<span class="sub">calculated: %s</span></td>' % (c["st"], c["st"], LABEL[c["st"]], g(c["total"])))
         rows.append('<tr><th><a href="../%s-on-%s/">%s</a><span class="sub">%g B</span></th>%s</tr>' % (m["slug"], gslug, E(short(m["id"])), m["p"], "".join(tds)))
@@ -348,7 +435,7 @@ def hub_page(sel, gslug, gname, vram, meas, sha, gen_on):
 <div class="bar"><a class="brand" href="../"><span class="logo">R</span>Fit pages</a><nav class="nav"><a href="../../table/">Fit table</a><a href="../../box/">3D box</a><a href="../../doctor/">Log Doctor</a></nav></div>
 <main><p class="kick">Rynaut · %(gname)s · %(vram)d GB</p><h1>%(title)s</h1>
 <p class="lead">Q4 weights, %(usable)s usable after a %(res).1f GiB reserve. %(basis)s</p>
-<h2>Calculated counts</h2><ul>%(counts)s</ul>
+<h2>%(ctitle)s</h2><ul>%(counts)s</ul>
 <div style="overflow-x:auto"><table><thead><tr><th>Model</th>%(head)s</tr></thead><tbody>%(rows)s</tbody></table></div>
 <div class="links"><a class="btn" href="../../table/?v=%(vram)d&amp;c=32768&amp;k=f16&amp;w=Q4" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-table')">Open in the fit table</a><a class="btn" href="../../doctor/%(utm)s" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-doctor')">Check your own log</a><a class="btn em" href="%(pack)s%(utm)s" onclick="window.rynautCountEvent&amp;&amp;rynautCountEvent('hub-to-pack')">Fit Pack: measured runs, 6 GB card only</a></div>
 <h2>Other cards</h2><p class="chips">%(others)s</p>
@@ -356,7 +443,8 @@ def hub_page(sel, gslug, gname, vram, meas, sha, gen_on):
 <p class="foot">%(tm)s "Does not fit" can mean a slow spill into system memory or an out-of-memory error. Data: Local Inference Atlas, models.json %(sha)s, generated %(gen)s.</p>
 </main></body></html>
 """ % {"title": E(title), "n": len(sel), "gname": E(gname), "canon": canon, "css": CSS, "vram": vram, "usable": g(usable_bytes(vram)), "res": RESERVE_GIB,
-       "basis": E(basis), "counts": counts, "head": head, "rows": "".join(rows), "utm": E(utm), "pack": PACK, "others": others, "privacy": PRIVACY,
+       "basis": E(basis), "counts": counts,
+       "ctitle": "Counts (a measured run replaces the calculation)" if basis.startswith("Cells that start") else "Calculated counts", "head": head, "rows": "".join(rows), "utm": E(utm), "pack": PACK, "others": others, "privacy": PRIVACY,
        "tm": TRADEMARK, "sha": sha[:16], "gen": E(str(gen_on))}
     return body
 
