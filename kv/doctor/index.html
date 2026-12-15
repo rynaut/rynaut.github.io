@@ -55,6 +55,8 @@ code{background:var(--soft);padding:2px 5px;border-radius:2px;font-size:12.5px}
 .ev{font-size:11.5px;color:var(--ink2);white-space:pre-wrap;word-break:break-all;margin:6px 0 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:3px;max-height:220px;overflow:auto}
 .cta{margin:18px 0 6px;padding:14px;border:1.5px solid var(--ink);border-radius:4px;background:var(--panel);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .cta p{margin:0;flex:1 1 280px;color:var(--ink2)}
+.offer{margin:0 0 16px;padding:12px 14px;border:1.5px solid var(--em);border-left:6px solid var(--em);border-radius:0;background:var(--embg);display:flex;gap:12px;flex-wrap:wrap;align-items:center;max-width:860px}
+.offer p{margin:0;flex:1 1 300px;font-size:13.5px;color:var(--ink)}
 .cmp{overflow:auto;margin-top:14px;border:1px solid var(--ink);border-radius:4px;background:var(--panel)}
 .cmp table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
 .cmp th,.cmp td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
@@ -292,25 +294,41 @@ function factsDl(p){
 function fixHtml(p,f,d){
   if(!f)return d.verdict==="unknown"?"":'<div class="callout"><h2>Fix</h2>Not enough in the log to predict a fix (needs the weights size and a VRAM figure).</div>';
   if(d.verdict==="fits"){
-    return '<div class="callout fix"><h2>Headroom</h2>'+D.fmt(f.headroomMiB)+' MiB left of the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'). At this KV type the context could grow to about <b>'+D.fmt(f.maxCtx)+'</b> tokens (capped at the model's trained context when the log says it) before it spills'+(f.maxCtxQ8!=null?', or about <b>'+D.fmt(f.maxCtxQ8)+'</b> with <code>-ctk q8_0 -ctv q8_0 -fa on</code>':'')+'. Estimates from this log only.</div>';
+    return '<div class="callout fix"><h2>Headroom</h2>'+D.fmt(f.headroomMiB)+' MiB left of the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'). At this KV type the context could grow to about <b>'+D.fmt(f.maxCtx)+'</b> tokens (capped at the model\'s trained context when the log says it) before it spills'+(f.maxCtxQ8!=null?', or about <b>'+D.fmt(f.maxCtxQ8)+'</b> with <code>-ctk q8_0 -ctv q8_0 -fa on</code>':'')+'. Estimates from this log only.</div>'+(f.maxCtx&&p.nCtx&&f.maxCtx>p.nCtx?lineHtml(launchLine(p,'',f.maxCtx),'Your launch line: largest context that stays on the card',p):'');
   }
   if(!f.primary)return '<div class="callout fix"><h2>Fix</h2>No single flag change brings this inside the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'). Use a smaller model or a smaller quantisation.</div>';
   var o=f.primary,alts=f.options.slice(1);
   return '<div class="callout fix"><h2>Best fix</h2><p style="margin:0 0 6px"><code>'+esc(o.flags)+'</code></p><p style="margin:0 0 6px">'+esc(o.text)+' Predicted memory <b>≈ '+D.fmt(o.pred)+' MiB</b> of the '+D.fmt(f.budgetMiB)+' MiB budget ('+esc(f.budgetSrc)+'), context '+D.fmt(o.ctx)+'.</p>'
    +(f.computeAssumed?'<p class="hint" style="margin:0 0 6px">The log has no compute-buffer figure; '+D.fmt(450)+' MiB is assumed (the largest we measured).</p>':'')
-   +(alts.length?'<p class="hint" style="margin:0">Alternatives: '+alts.map(function(a){return '<code>'+esc(a.flags)+'</code> ≈ '+D.fmt(a.pred)+' MiB'}).join(' · ')+'</p>':'')+'</div>';
+   +(alts.length?'<p class="hint" style="margin:0">Alternatives: '+alts.map(function(a){return '<code>'+esc(a.flags)+'</code> ≈ '+D.fmt(a.pred)+' MiB'}).join(' · ')+'</p>':'')+'</div>'+lineHtml(launchLine(p,o.flags,o.ctx),'Your launch line',p);
 }
+function launchLine(p,flags,ctx){var m=p.modelFile||"your-model.gguf",f=flags||"";
+  if(ctx&&!/(^|\s)-c\s/.test(f))f=(f?f+" ":"")+"-c "+ctx;
+  if(!/-ngl\s/.test(f))f+=" -ngl 99";
+  return "llama-server -m "+m+" "+f.trim();}
+function lineHtml(cmd,label,p){var warn=(p&&!p.nCtxTrain&&/-c\s/.test(cmd))?'<p class="hint" style="margin:4px 0 0">This log does not show the model\'s trained context (n_ctx_train). Do not set -c above it; a model trained for 4K gives unmeasured answers at longer windows.</p>':'';return '<div class="launch noprint"><p class="hint" style="margin:0 0 4px"><b>'+label+'</b> (estimate from this log; check the next load log)</p><pre class="ev" id="lline">'+esc(cmd)+'</pre><button class="btn ghost" type="button" id="copyline">Copy launch line</button>'+warn+'</div>';}
 function evidenceHtml(p){return p.evidence.length?'<details class="noprint"><summary class="hint" style="cursor:pointer">Lines used (user names and paths removed)</summary><pre class="ev">'+esc(p.evidence.join("\n"))+'</pre></details>':""}
+var OFFER={
+ oom:["Out of memory: this model and context do not fit your card.","The Fit Pack gives the KV cost per token for 70 models and 30 measured runs on a 6 GB card, so you can pick a model and context that fits before you download anything."],
+ spilled:["It ran, but part of it spilled into system memory, which we measured at 9.15\u00d7 slower on a 6 GB laptop GPU.","The Fit Pack shows, for 70 models, the KV cost per token, so you can choose a context that stays on the card, with the 30 measured runs behind it."],
+ fits:["It fits. The next question is how far you can push the context before it spills.","The Fit Pack has the KV cost per token for 70 models and 30 measured runs on a 6 GB card."]};
+var OFFER_LEAD="Want launch settings that fit before you download the next model? ";
+function offerHtml(v){var o=OFFER[v];if(!o||PRO)return "";
+ return '<div class="offer noprint"><p><b>'+o[0]+'</b> '+OFFER_LEAD+o[1]+'</p><a class="btn em" id="packv" href="https://rynaut.gumroad.com/l/will-it-fit-6gb?utm_source=site&amp;utm_medium=doctor-verdict&amp;utm_campaign='+v+'" rel="noopener">Get the Fit Pack</a></div>';}
+function selLine(){try{var r=document.createRange();r.selectNodeContents($("lline"));var s=window.getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}}
 function show(raw){
   var p=D.parseLog(raw),d=D.decide(p),f=D.suggestFix(p),res=$("res");
   var lab={fits:"FITS",spilled:"SPILLED",oom:"OUT OF MEMORY",unknown:"NO VERDICT"}[d.verdict],cls={fits:"v-fits",spilled:"v-spilled",oom:"v-oom",unknown:"v-unknown"}[d.verdict];
   var url=BASE+"box/"+(p.model3d?"?m="+encodeURIComponent(p.model3d):"");
-  res.innerHTML='<span class="verdict '+cls+'">'+lab+'</span><p class="why">'+esc(d.why)+'</p>'+(d.verdict==="unknown"?"":renderBar(p,f))
+  res.innerHTML='<span class="verdict '+cls+'">'+lab+'</span><p class="why">'+esc(d.why)+'</p>'+offerHtml(d.verdict)+(d.verdict==="unknown"?"":renderBar(p,f))
    +'<div class="cols"><div>'+(d.verdict==="unknown"?"":factsDl(p))+'</div><div>'+fixHtml(p,f,d)+'<div class="acts noprint"><a class="btn ghost" id="to3d" href="'+url+'">See it in 3D →</a>'+(PRO?'<button class="btn ghost" type="button" id="printone">Print summary</button>':'')+'</div></div></div>'+evidenceHtml(p);
   res.classList.remove("hide");
+  var cb=$("copyline");if(cb)cb.addEventListener("click",function(){var t=$("lline").textContent;count("doctor-copy-line");
+    try{navigator.clipboard.writeText(t).then(function(){cb.textContent="Copied"},function(){selLine()})}catch(e){selLine()}});
   count("doctor-run");
   if(d.verdict==="fits"||d.verdict==="spilled"||d.verdict==="oom")count("doctor-verdict-"+d.verdict);
   var a=$("to3d");if(a)a.addEventListener("click",function(){count("kv-to-box")});
+  var pv=$("packv");if(pv)pv.addEventListener("click",function(){count("doctor-to-pack");count("doctor-to-pack-"+d.verdict)});
   var po=$("printone");if(po)po.addEventListener("click",function(){window.print()});
   try{res.scrollIntoView({behavior:"smooth",block:"nearest"})}catch(e){}
 }
