@@ -12,5 +12,5 @@
 
 ## Source
 - Formula and tests for the KV cache page: https://github.com/rynaut/kv-cache-calculator (MIT)
-- Video channel: https://www.youtube.com/@ArchitectingAutomation
+- Video channel: https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1
 - Sitemap: https://rynaut.github.io/sitemap.xml

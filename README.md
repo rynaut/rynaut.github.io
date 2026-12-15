@@ -1,6 +1,6 @@
 # rynaut.github.io
 
-Free, browser-only tools from Rynaut ([@ArchitectingAutomation](https://www.youtube.com/@ArchitectingAutomation)). Nothing you type leaves your browser.
+Free, browser-only tools from Rynaut ([https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1](https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1)). Nothing you type leaves your browser.
 
 | Tool | What it does |
 |---|---|
