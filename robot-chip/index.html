@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beat 214 gates</title>
+<meta name="description" content="Tune a chip that balances a two-wheeled robot in simulation. Pass with fewer than 214 logic gates. Free, runs in your browser.">
+<link rel="canonical" href="https://rynaut.github.io/robot-chip/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf5,#0d1b17);--ink:light-dark(#14221d,#edf3ea);--soft:light-dark(#53635b,#a9bab1);--line:light-dark(#d5dad0,#2b4038);--amber:#e9a92c;--bad:light-dark(#b93a22,#ff8b70);--good:light-dark(#0e6b4f,#6fdcb1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}p{margin:0}
+.in{max-width:1180px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:#0c4a39;color:#f4f7ec}.top .in{padding-block:26px 0}.top h1{font-size:clamp(34px,5.4vw,52px);font-weight:800}.top p{max-width:62ch;margin-top:10px;color:#cfe3d6}
+#stage{display:block;width:100%;height:clamp(250px,40vw,400px);margin-top:6px}
+.say{background:#083427;color:#f4f7ec}.say .in{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding-block:14px;min-height:76px}.say b{font:700 21px "Inter Tight",sans-serif}#why{color:#cfe3d6;flex:1 1 280px}
+</style>
+<header class="top"><div class="in"><h1>Beat 214 gates</h1><p>This robot falls over unless its chip keeps it up. Tune the chip so it passes with as few logic gates as you can. A blind computer search got down to 214.</p></div>
+<canvas id="stage" role="img" aria-label="Side view of the two-wheeled robot trying to balance"></canvas></header>
+<div class="say" aria-live="polite"><div class="in"><b id="verdict">Loading the recorded runs</b><span id="why"></span><button id="again" style="background:var(--amber);color:#201600">Play again</button></div></div>
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;padding-block:30px 40px}.row{display:grid;grid-template-columns:minmax(0,1fr) 3.2em;gap:2px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.row label{grid-column:1/-1;font-weight:600}.row small{font-weight:400;color:var(--soft);font-size:15px}.row output{font:700 24px "Inter Tight",sans-serif;text-align:right}
+input[type=range]{width:100%;height:44px;accent-color:#157a5c;margin:0}.die{display:flex;flex-direction:column;gap:14px}.big{font-size:64px;font-weight:800}.big small{font-size:20px;font-weight:500;color:var(--soft)}
+#die{width:100%;aspect-ratio:16/9;display:block}.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.steps li.ok{color:var(--good);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.btns button{background:transparent;color:var(--ink);border:1px solid var(--soft)}
+@media(max-width:800px){.board{grid-template-columns:minmax(0,1fr);gap:26px}}
+</style>
+<main class="in board"><section><h2 style="font-size:28px;margin-bottom:8px">How strongly should the chip react?</h2><div id="knobs"></div><div class="btns"><button id="undo">Undo</button><button id="start">Start over</button><button id="copy">Copy my result</button></div></section>
+<section class="die"><p class="num big" id="count">0</p><canvas id="die" role="img" aria-label="One square for each logic gate in the chip"></canvas><ul class="steps" id="steps"></ul><p id="best" style="color:var(--soft)"></p></section></main>
+<style>.how{background:light-dark(#e8efe2,#13271f)}.how .in{padding-block:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px 40px}.how h2{font-size:22px;margin-bottom:8px}</style>
+<section class="how"><div class="in"><div><h2>What counts as a pass</h2><p>The robot starts leaning 25 degrees, once forward and once backward. It must stay up for 10 seconds both times. In the last 3 seconds it stays within 10 cm of the start and leans less than 4 degrees.</p></div>
+<div><h2>Where the numbers come from</h2><p>All 87,846 settings on this page were run in MuJoCo, a 3D physics simulator. 1,392 pass. Yosys, an open chip tool, turned each of those into logic gates. When a chip passes, you see its recorded run. When it fails, you see a simpler drawing made in your browser.</p></div>
+<div><h2>What it does not prove</h2><p>Nobody has built this robot or this chip. It is a simulation, and the search covers one simple kind of formula only. A cleverer design could need fewer gates than the best one hidden here.</p></div></div></section>
+<footer class="in" style="padding-block:20px 30px;color:var(--soft)">Made by Rynaut Labs. Free, no sign-up. <a href="/kv/" style="color:inherit">Will an AI model fit your graphics card?</a></footer>
+<script>
+{const $=i=>document.getElementById(i),V=[0,2,4,6,8,10,12,14,16,20,24],K=[['Lean','how far it tips'],['Tipping speed','how fast it tips'],['Distance','how far it rolled from the start'],['Wheel speed','how fast it rolls'],['Calm it down','divide the total by']];
+let st=[6,8,2,4,2],hist=[],T=null,run=null,t0=0,raf=0,best=null;const FIRST=[...st],key=s=>[...s.slice(0,4).map(i=>V[i]),s[4]].join('-');
+try{best=JSON.parse(localStorage.getItem('beat214'))}catch{}
+$('knobs').innerHTML=K.map(([a,b],i)=>`<div class="row"><label for="k${i}">${a} <small>${b}</small></label><input type="range" id="k${i}" min="0" max="${i<4?10:5}" step="1"><output id="o${i}"></output></div>`).join('');
+const show=()=>st.forEach((v,i)=>{$('k'+i).value=v;$('o'+i).textContent=i<4?V[v]:2**v});
+// Simple flat model of the robot, for chips that fail. Same sizes and weights as the 3D one, with tyre grip.
+function sim(s,deg){const k=s.slice(0,4).map(i=>V[i]),sh=s[4],a=.6,b=.25,M=a+b,L=(a*.08+b*.16)/M,I=a/3*(.0045)+a*(.08-L)**2+b/3*(.001025)+b*(.16-L)**2,R=.04,g=9.81,Iw=.5*.1*R*R,Mt=M+.1,A=Mt+Iw/(R*R),B=M*L,C=I+M*L*L,q=v=>Math.round(Math.max(-1,Math.min(1,v))*7);
+ let th=deg*Math.PI/180,w=0,ph=0,v=0,xd=0,u=0,h=.001,out=[];for(let i=0;i<2000;i++){if(i%10==0)out.push([th,ph*R]);if(Math.abs(th)>1)return{out,fell:1};
+  let n=(k[0]*q(th/.5)+k[1]*q(w/8)+k[2]*q(ph/20)+k[3]*q(v/60)+((1<<sh)>>1))>>sh;n=Math.max(-7,Math.min(7,n));const tq=u*.5/7;u=n;
+  for(let j=0;j<5;j++){const sn=Math.sin(th),c=Math.cos(th),t=tq-.001*(v-w),b1=t/R+B*w*w*sn,b2=B*g*sn-t,D=A*C-B*B*c*c;let xa=(b1*C-B*c*b2)/D,ta=(A*b2-B*c*b1)/D,va=xa/R,sl=v*R-xd,F=Mt*xa+B*(c*ta-w*w*sn),N=Mt*g-B*(ta*sn+w*w*c);
+   if(Math.abs(sl)>1e-3||Math.abs(F)>N){const sg=Math.abs(sl)>1e-3?Math.sign(sl):Math.sign(F),a2=B*c+sg*B*sn,r1=B*w*w*sn+sg*(Mt*g-B*w*w*c),E=Mt*C-a2*B*c;xa=(r1*C-a2*b2)/E;ta=(Mt*b2-B*c*r1)/E;N=Math.max(0,Mt*g-B*(ta*sn+w*w*c));va=(t-sg*N*R)/Iw;const s2=(v+va*h)*R-(xd+xa*h);if(sl*s2<0){v=(xd+xa*h)/R;va=0}}else xd=v*R;
+   v+=va*h;xd+=xa*h;w+=ta*h;ph+=v*h;th+=w*h}}return{out}}
+const cv=$('stage'),die=$('die'),calm=matchMedia('(prefers-reduced-motion:reduce)');
+function size(c){const d=Math.min(2,devicePixelRatio||1),r=c.getBoundingClientRect();if(c.width!=Math.round(r.width*d)||c.height!=Math.round(r.height*d)){c.width=r.width*d;c.height=r.height*d}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);return[x,r.width,r.height]}
+function robot(th,x){const[c,w,h]=size(cv),s=h/.30,fl=h-26,far=w/2-.12*s,O=w/2-Math.sign(x)*Math.max(0,Math.abs(x*s)-far),X=O+x*s,Y=fl-.04*s;c.fillStyle='#0c4a39';c.fillRect(0,0,w,h);c.fillStyle='#0f5a45';for(let i=Math.floor(-O/(.1*s));i<=(w-O)/(.1*s);i++){const p=O+i*.1*s;c.fillRect(p-1,0,2,fl)}
+ c.fillStyle='#17805f';c.fillRect(0,fl,w,26);c.fillStyle='#07291f';c.fillRect(0,fl,O-.1*s,26);c.fillRect(O+.1*s,fl,w*4,26);c.fillStyle='#e6f5c8';c.font='600 14px Inter,sans-serif';c.textAlign='center';c.fillText('10 cm either side',O,fl+18);
+ c.save();c.translate(X,Y);c.rotate(th);const box=(a,b,ww,hh,r,f)=>{c.fillStyle=f;c.beginPath();c.roundRect(a*s,-(b+hh)*s,ww*s,hh*s,r*s);c.fill()};box(-.019,-.02,.038,.06,.012,'#cfcabb');box(-.03,.03,.06,.112,.006,'#f1ede4');box(-.024,.052,.048,.066,.005,'#0f5a44');box(-.011,.074,.022,.022,.002,'#e9a92c');box(-.03,.14,.06,.005,.001,'#0a3b2d');box(-.025,.145,.05,.037,.012,'#1f9a74');box(.012,.158,.014,.012,.005,'#10201a');c.restore();
+ c.save();c.translate(X,Y);c.rotate(x/.04);c.fillStyle='#1c2624';c.beginPath();c.arc(0,0,.04*s,0,7);c.fill();c.fillStyle='#e9a92c';c.beginPath();c.arc(0,0,.031*s,0,7);c.fill();c.fillStyle='#8a5f0c';for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.beginPath();c.arc(.019*s,0,.006*s,0,7);c.fill()}c.restore()}
+function gates(n){const[c,w,h]=size(die);c.clearRect(0,0,w,h);c.fillStyle='#0c4a39';c.beginPath();c.roundRect(0,0,w,h,10);c.fill();if(!n){c.fillStyle='#cfe3d6';c.font='500 16px Inter,sans-serif';c.textAlign='center';c.fillText('Gates are counted once it passes',w/2,h/2);return}
+ const cols=Math.ceil(Math.sqrt(n*w/h)),rows=Math.ceil(n/cols),p=Math.min((w-24)/cols,(h-24)/rows),ox=(w-p*cols)/2,oy=(h-p*rows)/2;for(let i=0;i<n;i++){c.fillStyle=i%7==3?'#ffd377':'#e9a92c';c.fillRect(ox+(i%cols)*p+1,oy+Math.floor(i/cols)*p+1,p-2.5,p-2.5)}}
+const goals=()=>[['Better than the hand-made chip',305],['Better than the blind search',214],['Best of all settings here',T?.min??0]];
+function frame(){const o=run.out,f=calm.matches?1e9:(performance.now()-t0)/50,i=Math.min(o.length-1,Math.floor(f)),n=Math.min(o.length-1,i+1),m=Math.min(1,f-i),a=o[i],b=o[n];let th=a[0]+(b[0]-a[0])*m,x=a[1]+(b[1]-a[1])*m;if(run.fell&&f>o.length-1){const e=Math.min(1,(f-o.length+1)/6);th=Math.sign(a[0])*(Math.abs(a[0])+(1.95-Math.abs(a[0]))*e*e)}robot(th,x);if(f<o.length+8)raf=requestAnimationFrame(frame)}
+function play(){cancelAnimationFrame(raf);t0=performance.now();frame()}
+function go(){show();if(!T)return;const r=T.map.get(key(st));if(r){const b=atob(r[1]),o=[];for(let i=0;i<200;i++){const a=(b.charCodeAt(2*i)<<24)>>24,c=(b.charCodeAt(2*i+1)<<24)>>24;o.push([a/2*Math.PI/180,c/4*.04])}run={out:o}}else run=sim(st,25);
+ const n=r?.[0];$('count').innerHTML=n?`${n} <small>gates</small>`:'&ndash; <small>gates</small>';$('verdict').textContent=n?`It stands, with ${n} gates`:run.fell?'It falls over':'Not good enough';
+ $('why').textContent=n?(n==T.min?'That is the smallest chip on this page. Nothing here beats it.':n<214?'You beat the blind search. A smaller one is still hidden.':n<305?'Smaller than the hand-made chip. The blind search did better.':'It passes, but it is a big chip.'):run.fell?'The motor push and the lean do not match. Try changing one slider at a time.':'It stays up in this quick drawing, but it failed the full test: it fell, drifted or leaned too far.';
+ if(n&&(!best||n<best.n)){best={n,k:key(st)};try{localStorage.setItem('beat214',JSON.stringify(best))}catch{}}
+ $('best').textContent=best?`Your best so far: ${best.n} gates`:'';$('steps').innerHTML=goals().map(([a,g],i)=>{const ok=best&&(i<2?best.n<g:best.n<=g);return`<li class="${ok?'ok':''}"><span>${a}</span><span>${ok?'done':i<2?'under '+g:'hidden'}</span></li>`}).join('');gates(n);play()}
+const set=n=>{hist.push([...st]);if(hist.length>200)hist.shift();st=n;go()};
+K.forEach((_,i)=>{$('k'+i).addEventListener('input',e=>{$('o'+i).textContent=i<4?V[e.target.value]:2**e.target.value});$('k'+i).addEventListener('change',e=>{const n=[...st];n[i]=+e.target.value;set(n)})});
+$('again').onclick=()=>run&&play();$('undo').onclick=()=>{if(hist.length){st=hist.pop();go()}};$('start').onclick=()=>set([...FIRST]);
+$('copy').onclick=async()=>{const t=best?`My chip balances the robot with ${best.n} logic gates (settings ${best.k}). The blind search needed 214.`:'My robot has not stood up yet.';try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('why').textContent=t}setTimeout(()=>$('copy').textContent='Copy my result',1500)};
+new ResizeObserver(()=>{if(run){gates(T?.map.get(key(st))?.[0]);if(!raf||performance.now()-t0>11000)play()}else robot(.2,0)}).observe(cv);
+const boot=d=>{if(d?.st?.length==5){st=d.st;hist=d.hist??[]}show();robot(.2,0);fetch('chips.json').then(r=>r.json()).then(a=>{T={map:new Map(a.map(x=>[x[0],[x[1],x[2]]])),min:Math.min(...a.map(x=>x[1]))};go()}).catch(()=>{$('verdict').textContent='The recorded runs did not load';$('why').textContent='Reload the page to try again.'})};
+boot({})}
+</script></body></html>
