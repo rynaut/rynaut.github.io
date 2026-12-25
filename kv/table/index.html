@@ -94,7 +94,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:0;margin:8px 0 14px;font-size
 <main>
 <p class="kick">Rynaut · measured on a real 6 GB GPU</p>
 <h1>Which open models <em>fit</em> your GPU?</h1>
-<p class="sub">Every tile is a model. Pick GPU memory, context and KV-cache type. <b>M</b> = measured on an RTX 3050 Laptop 6 GB; everything else is computed from the model's own config.json.</p>
+<p class="sub">Every tile is a model. Pick GPU memory, context and KV-cache type. <b>M</b> = measured on an RTX 3050 Laptop 6 GB; everything else is computed from the model's own config.json. One model on one card? <a href="../fit/" style="color:var(--em);font-weight:700">Open its fit page</a>.</p>
 <div class="leg" aria-label="Legend"><span><i style="background:var(--em);color:var(--emink)">✓</i>fits</span><span><i style="border:1.5px dashed var(--ink)">≈</i>tight / spills</span><span><i style="background:var(--ink);color:var(--bg)">✕</i>doesn't fit</span><span><i style="border:1px dotted var(--mute);color:var(--mute)">?</i>not computable</span></div>
 <div class="stats"><div class="stat f"><b id="sf">0</b><span>fit</span></div><div class="stat t"><b id="st">0</b><span>tight / spill</span></div><div class="stat n"><b id="sn">0</b><span>don't fit</span></div><div class="stat"><b id="sa">0</b><span>not computable</span></div></div>
 <div class="filters"><input type="search" id="q" placeholder="Search models…" aria-label="Search models"><div id="fams" style="display:contents"></div>

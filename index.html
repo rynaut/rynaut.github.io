@@ -3,34 +3,170 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rynaut Tools</title>
+<title>Will this AI run on your graphics card? | Rynaut Labs</title>
 <link rel="ard" href="/.well-known/ard.json">
-<meta name="description" content="Free, browser-only checks for teams putting AI agents into production. Vendor-neutral.">
+<link rel="canonical" href="https://rynaut.github.io/">
+<meta name="description" content="We run open AI models on a real 6 GB laptop card and publish what fits, what crawls and what crashes. Guess the result, then check your own card. Free, no sign-up.">
+<script src="assets/counter.js" defer></script>
 <style>
-:root{--bg:#0A0E1A;--panel:#121829;--line:#24304d;--text:#E8ECF5;--muted:#9AA6C1;--gold:#F5C842;--teal:#00E5FF;color-scheme:dark}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#F6F7FB;--panel:#fff;--line:#D9DEEA;--text:#0E1424;--muted:#55607A;--gold:#9A7400;--teal:#007C8C;color-scheme:light}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:40px 16px 56px}
-.k{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--teal);text-transform:uppercase}
-h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:12px 0 10px}p.lede{color:var(--muted);margin:0 0 28px}
-a.card{display:block;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:18px;margin-bottom:12px;color:inherit;text-decoration:none}
-a.card:hover,a.card:focus-visible{border-color:var(--teal)}a.card b{color:var(--gold)}a.card span{display:block;color:var(--muted);margin-top:4px}
-footer{margin-top:36px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:12px}footer a{color:var(--muted)}
+@font-face{font-family:"Inter Display";font-weight:700;font-display:swap;src:url(assets/fonts/inter-display-Bold.woff2) format("woff2")}
+@font-face{font-family:"Inter Display";font-weight:800;font-display:swap;src:url(assets/fonts/inter-display-ExtraBold.woff2) format("woff2")}
+:root{color-scheme:dark;--night:#081310;--wall:#0e2a22;--floor:#050b09;--panel:#0c1f19;--line:#2c4a40;--ink:#f2f7ea;--soft:#a5c2b4;--amber:#fab22e;--red:#ff5a48;--green:#5ceb9e;--teal:#59dbf2;--d:"Inter Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,button,.stat b{font-family:var(--d);text-wrap:balance}
+a{color:var(--amber)}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:max(18px,env(safe-area-inset-left,0px)) max(18px,env(safe-area-inset-right,0px))}
+.head{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:16px}
+.head b{font:800 18px var(--d)}.head nav{display:flex;gap:18px;flex-wrap:wrap}.head a{color:var(--soft);text-decoration:none;font-size:15px}.head a:hover{color:var(--ink)}
+.intro{padding-block:14px 20px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.04;letter-spacing:-.025em;font-weight:800;margin:0 0 14px;max-width:24ch}
+.intro p{margin:0;color:var(--soft);font-size:clamp(17px,2vw,20px);max-width:74ch}
+/* the game */
+.game{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--panel)}
+.stage{position:relative;height:clamp(290px,30vw,370px);background:linear-gradient(#0a1f19,var(--wall) 76%,var(--floor) 76.2%);overflow:hidden}
+.stage::before{content:"";position:absolute;inset:0 0 24% 0;background:repeating-linear-gradient(90deg,transparent 0 78px,rgba(255,255,255,.028) 78px 80px)}
+.door{position:absolute;left:50%;bottom:24%;width:clamp(120px,21vw,210px);height:66%;translate:-50% 0;border:6px solid #4e7365;border-bottom:0;border-radius:12px 12px 0 0;background:#030706;overflow:hidden;transition:border-color .2s}
+.sign{position:absolute;left:50%;top:3.5%;translate:-50% 0;background:#030706;border:2px solid #4e7365;border-radius:8px;padding:3px 14px;font:700 15px var(--d);white-space:nowrap}
+.leaf{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(#3a574c,#1f372f);border-right:2px solid #0b1512;transition:transform .5s cubic-bezier(.3,1.3,.5,1)}
+.leaf+.leaf{left:50%;border:0}
+.light{position:absolute;inset:0;background:radial-gradient(circle at 50% 60%,#bff7d6,#2fae6c 55%,#0d3a26)}
+.cube{position:absolute;bottom:14%;left:calc(50% - clamp(120px,21vw,210px)*1.05);width:clamp(66px,10vw,104px);translate:-50% 0;transition:left .5s cubic-bezier(.4,0,.3,1),transform .5s,filter .3s;z-index:2}
+.cube svg{display:block;width:100%;height:auto}
+.bot{position:absolute;bottom:7%;right:max(-14px,calc(50% - 480px));width:clamp(190px,26vw,300px);aspect-ratio:360/245;background-repeat:no-repeat;z-index:3}
+.stamp{position:absolute;left:50%;top:36%;translate:-50% -50%;rotate:-4deg;font:800 clamp(38px,8vw,84px)/1 var(--d);letter-spacing:-.02em;white-space:nowrap;opacity:0;z-index:4;text-shadow:0 5px 0 rgba(0,0,0,.45)}
+.fits .door,.fits .sign{border-color:var(--green)}.fits .leaf:nth-of-type(2){transform:translateX(-96%)}.fits .leaf:nth-of-type(3){transform:translateX(96%)}
+.fits .cube{left:50%;transform:translateY(-34%)}.fits .stamp{color:#fff}
+.crawls .door,.crawls .sign{border-color:var(--amber)}.crawls .leaf:nth-of-type(2){transform:translateX(-38%)}.crawls .leaf:nth-of-type(3){transform:translateX(38%)}
+.crawls .light{background:#5a3d08}.crawls .cube{left:50%;transform:translateY(-34%) scale(.8,1.06)}.crawls .stamp{color:var(--amber)}
+.crashes .door,.crashes .sign{border-color:var(--red)}.crashes .cube{transform:translate(-18%,10%) rotate(-104deg);filter:grayscale(.9) brightness(.7)}.crashes .stamp{color:var(--red)}
+.shown .stamp{opacity:1;animation:hit .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes hit{from{transform:scale(1.9);opacity:0}}
+.play{padding:20px clamp(16px,3vw,30px) 24px}
+.count{color:var(--soft);font-size:15px;display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.play h2{font-size:clamp(22px,3.2vw,31px);line-height:1.18;margin:8px 0 16px;letter-spacing:-.015em}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button{font-weight:700;font-size:clamp(16px,2.2vw,20px);min-height:58px;border-radius:12px;border:2px solid var(--line);background:#123026;color:var(--ink);cursor:pointer;padding:8px 10px;line-height:1.15}
+button small{display:block;font:500 13.5px/1.3 system-ui,sans-serif;color:var(--soft);margin-top:3px}
+button:hover{border-color:var(--ink)}button:focus-visible,a:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+button.go{background:var(--amber);border-color:var(--amber);color:#1b1200;padding-inline:26px}
+.bar{position:relative;height:34px;background:#06100d;border-radius:8px;margin:34px 0 10px;border:1px solid var(--line)}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--amber);width:0;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.crawls .fill{background:linear-gradient(90deg,var(--amber) var(--cut),#8c5a10 var(--cut))}.crashes .fill{background:repeating-linear-gradient(-45deg,var(--red) 0 10px,#a8301f 10px 20px)}
+.lim{position:absolute;top:-8px;bottom:-8px;width:3px;background:var(--ink);left:40%}.lim span{position:absolute;bottom:100%;left:50%;translate:-50% 0;white-space:nowrap;font-size:13.5px;color:var(--soft)}
+.why{margin:12px 0 18px;max-width:64ch}.why b{color:var(--ink)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 4px}.stat{font-size:14.5px;color:var(--soft)}.stat b{display:block;font-size:26px;color:var(--ink);line-height:1.15;font-variant-numeric:tabular-nums}
+.fine{color:var(--soft);font-size:14px;margin:14px 0 0;max-width:76ch}
+section{padding-block:clamp(44px,7vw,80px) 0}
+section>h2,.cols h2{font-size:clamp(26px,4vw,40px);line-height:1.12;letter-spacing:-.02em;margin:0 0 12px}
+section>p{color:var(--soft);max-width:62ch;margin:0 0 20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.cards a{background:#123026;border:2px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--soft);font-size:14.5px}
+.cards a b{display:block;font:800 28px/1.1 var(--d);color:var(--ink)}.cards a:hover{border-color:var(--amber)}
+.why3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 34px}
+.why3 h3{font-size:21px;margin:0 0 6px;line-height:1.2}.why3 p{margin:0;color:var(--soft)}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list a{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:4px 24px;padding:14px 2px;text-decoration:none;color:var(--soft)}
+.list a b{font:700 18px/1.3 var(--d);color:var(--ink)}.list a:hover b{color:var(--amber)}
+footer{margin-top:72px;border-top:1px solid var(--line);padding-block:20px 6px;color:var(--soft);font-size:15px}
+@media (max-width:640px){.stage{height:330px}.door{left:33%}.sign{left:33%;font-size:14px}.stamp{left:44%}.cube{left:12%}.fits .stamp{left:33%}.fits .cube,.crawls .cube{left:33%}.bot{right:-4px;width:188px}.list a{grid-template-columns:1fr}button{min-height:64px;padding-inline:6px}button small{font-size:12.5px}.head nav{gap:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<main>
-  <div class="k">Rynaut // Architecting Automation</div>
-  <h1>Free checks for AI agents in production</h1>
-  <p class="lede">Each tool runs entirely in your browser. Nothing is stored or sent.</p>
-  <a class="card" href="quick-check/"><b>AI Agent Boundary Quick Check</b><span>10 yes/no questions, one per production boundary. See where model output can still commit state.</span></a>
-  <a class="card" href="kv/"><b>Where does my GPU memory go?</b><span>Weights, KV cache, gradients, optimizer states and activations for LLM inference and training. See what runs you out of memory.</span></a>
-  <a class="card" href="kv-128k-context/"><b>How much VRAM does the KV cache need at 128K context?</b><span>Formula, worked example and a table for dense and MoE models.</span></a>
-  <a class="card" href="tokens/"><b>What will my LLM bill be, and what cuts it?</b><span>Monthly LLM API bill, and what each lever saves: fewer retries, trimmed context, prompt caching, a smaller model for easy requests.</span></a>
-  <a class="card" href="stale/"><b>Stale Fact / Memory Drift Tester</b><span>Compare an old fact, a new fact, and a question. Compute real cosine similarity in your browser (all-MiniLM-L6-v2) and see why vector search retrieves expired facts without bi-temporal filtering.</span></a>
-  <a class="card" href="mcp-check/"><b>MCP Server Least-Privilege Check</b><span>8 yes/no checks against the 2026-07-28 MCP spec: metadata, audience, passthrough, scopes, headers, registration, approvals, audit.</span></a>
-  <footer>Watch: <a href="https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1">YouTube</a> · Read: <a href="https://rynaut.hashnode.dev">Hashnode</a> · <a href="https://rynaut.substack.com">Substack</a> · Products: <a href="https://rynaut.gumroad.com">Gumroad</a> · Not a certification or audit.</footer>
+<header class="wrap head"><b>Rynaut Labs</b><nav aria-label="Main"><a href="#card">Check your card</a><a href="kv/table/">Full table</a><a href="#tools">All tools</a><a href="https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1">YouTube</a></nav></header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Will this AI run on your graphics card?</h1>
+    <p>The file size won’t tell you. So we run open models on a real 6 GB laptop card and publish what happened, crashes included. Guess before you look.</p>
+  </div>
+  <div class="game" id="game">
+    <div class="stage" id="stage">
+      <div class="door"><div class="light"></div><div class="leaf"></div><div class="leaf"></div></div>
+      <div class="sign">6 GB card</div>
+      <div class="cube" aria-hidden="true"><svg viewBox="0 0 120 116"><path d="M4 28 28 4h88L92 28z" fill="#ffd84a"/><path d="M92 28 116 4v84L92 112z" fill="#a9720f"/><rect x="4" y="28" width="88" height="84" rx="5" fill="#fab22e"/><text id="cubeN" x="48" y="77" text-anchor="middle" font-family="Inter Display,system-ui,sans-serif" font-weight="800" font-size="32" fill="#1b1200">4.6</text><text x="48" y="98" text-anchor="middle" font-family="Inter Display,system-ui,sans-serif" font-weight="700" font-size="16" fill="#1b1200">GB</text></svg></div>
+      <div class="bot" id="bot" role="img" aria-label="The Rynaut robot, a yellow box with a camera lens for a face"></div>
+      <div class="stamp" id="stamp" aria-hidden="true"></div>
+    </div>
+    <div class="play" id="play">
+      <noscript><p>The game needs JavaScript. Every result is also in the <a href="kv/measured-6gb/">table of measured runs</a>.</p></noscript>
+    </div>
+  </div>
+  <p class="fine">Runs of 14 November and 18 December 2026 on one RTX 3050 laptop card with 6 GB, using llama.cpp. The November speeds are single runs, so treat them as rough. 1 GB here means 1,024 MiB. <a href="kv/measured-6gb/">See the measured runs</a></p>
+
+  <section id="card">
+    <h2>Now check your own card</h2>
+    <p>Pick the memory on your card. You get a page of open models, each marked fits, tight or doesn’t fit. Only the 6 GB results marked “measured” come from our own card. The rest are calculated, and the pages say so.</p>
+    <div class="cards">
+      <a href="kv/fit/rtx-3050-6gb/"><b>6 GB</b>RTX 3050</a><a href="kv/fit/rtx-4060-8gb/"><b>8 GB</b>RTX 4060</a><a href="kv/fit/rtx-4070-12gb/"><b>12 GB</b>RTX 4070</a><a href="kv/fit/rtx-4080-16gb/"><b>16 GB</b>RTX 4080</a><a href="kv/fit/rtx-3090-24gb/"><b>24 GB</b>RTX 3090</a><a href="kv/fit/"><b>Other</b>10 cards, 30 models</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why look here first</h2>
+    <div class="why3">
+      <div><h3>You skip a wasted download</h3><p>A model that crashes on your card is still a file of several gigabytes. Finding out here takes a few seconds.</p></div>
+      <div><h3>You see the failures</h3><p>Some models load and then slow to a crawl. We show those runs too, with the speed we got and the log it came from.</p></div>
+      <div><h3>You can repeat it</h3><p>The measured page lists the settings and the commands. Run them on your card and see if you get the same.</p></div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <h2>All tools</h2>
+    <p>Each one is free and runs in your browser.</p>
+    <ul class="list">
+      <li><a href="kv/table/"><b>Model fit table</b><span>Every model as a tile. Change the card, the chat length and the memory setting.</span></a></li>
+      <li><a href="kv/measured-6gb/"><b>Measured on 6 GB</b><span>30 real runs on one laptop card: 14 fit, 5 slowed down, 11 ran out of memory.</span></a></li>
+      <li><a href="kv/"><b>Where does my GPU memory go?</b><span>A calculator that splits memory into the model, the chat and the rest.</span></a></li>
+      <li><a href="kv/doctor/"><b>Log Doctor</b><span>Paste a llama.cpp log and see what used up the memory.</span></a></li>
+      <li><a href="kv/vram/"><b>Memory needed per model</b><span>One page per open model.</span></a></li>
+      <li><a href="kv/fit/"><b>One model on one card</b><span>300 pages: 30 open models on 10 NVIDIA cards.</span></a></li>
+      <li><a href="kv-128k-context/"><b>Memory for a 128K chat</b><span>The formula, one worked example and a table.</span></a></li>
+      <li><a href="robot-chip/"><b>Beat 214 gates</b><span>A game. Keep a simulated robot standing with the smallest chip you can.</span></a></li>
+      <li><a href="quick-check/"><b>AI agent boundary check</b><span>10 yes or no questions about what your agent is allowed to change.</span></a></li>
+      <li><a href="mcp-check/"><b>MCP server access check</b><span>8 questions about who can use your server, and for what.</span></a></li>
+      <li><a href="tokens/"><b>What will my AI bill be?</b><span>Monthly cost, and what each way of cutting it saves.</span></a></li>
+      <li><a href="stale/"><b>Stale fact tester</b><span>See why a search by meaning can bring back an old fact.</span></a></li>
+    </ul>
+  </section>
+  <footer>Watch: <a href="https://www.youtube.com/channel/UCwNVZ4uMCIuU40-CUR-iUxQ?sub_confirmation=1">YouTube</a> · Read: <a href="https://rynaut.hashnode.dev">Hashnode</a> · <a href="https://rynaut.substack.com">Substack</a> · Products: <a href="https://rynaut.gumroad.com">Gumroad</a> · Not a certification or audit. Not affiliated with NVIDIA or any model maker.</footer>
 </main>
-<p id="privacy-line" style="max-width:760px;margin:22px auto 28px;padding:0 16px;font-size:13px;line-height:1.5;opacity:.75;text-align:center">Privacy: this page runs in your browser and your inputs are never sent anywhere. It counts visits and tool runs by name only: no cookies, no fingerprinting, no sensor or location reads, and nothing is counted if your browser sends Do Not Track.</p>
+<p id="privacy-line" style="max-width:760px;margin:14px auto 28px;padding:0 18px;font-size:13.5px;line-height:1.5;color:#a5c2b4;text-align:center">Privacy: this page runs in your browser and your inputs are never sent anywhere. It counts visits and tool runs by name only: no cookies, no fingerprinting, no sensor or location reads, and nothing is counted if your browser sends Do Not Track.</p>
+<script>
+(function(){
+"use strict";
+// need = MiB the llama.cpp log reported for model + chat memory + working space; card = 6,144 MiB
+var R=[
+ {m:"Llama 3.1 8B",file:"4.6",ctx:"4,096",len:"a short chat",r:"fits",need:5202,sp:"21.6",w:"A tight fit. The file is 4.6 GB, but it took 5.1 GB once it was running. A model always needs room to work."},
+ {m:"Llama 3.1 8B",file:"4.6",ctx:"32,768",len:"a long chat",r:"crawls",need:8814,sp:"2.6",w:"Same file, longer chat. Nothing crashed. It borrowed slower memory from the laptop, and the speed fell from 21.6 to 2.6 tokens a second."},
+ {m:"Phi-3 mini",file:"2.2",ctx:"32,768",len:"a long chat",r:"crashes",need:14570,sp:null,calc:1,w:"Half the file size, and it crashed. By our calculation it asked for at least 14.2 GB, and 12 GB of that was only for remembering the chat. This model was trained for 4,096 tokens, so this run tests memory, not answers."},
+ {m:"Gemma 4 E4B",file:"4.6",ctx:"32,768",len:"a long chat",r:"fits",need:4022,sp:"26.0",w:"The same file size and chat length that made Llama crawl. It used less memory on the card than its own file size, because it remembers a long chat more cheaply and part of it stayed off the card."},
+ {m:"LFM3 1.7B",file:"1.0",ctx:"131,072",len:"a very long chat",r:"fits",need:2979,sp:null,load:1,w:"The longest chat of all, and half the card is still free. We only loaded this one, so there is no speed to show."}];
+var N={fits:"Fits",crawls:"Crawls",crashes:"Crashes"},MOOD={fits:"cheer",crawls:"sad",crashes:"shock"};
+var F={point:3,cheer:7,shock:4,susp:5,shrug:4,sad:7,wave:6},LOOP={point:1,cheer:1,wave:1};
+var $=function(i){return document.getElementById(i)},st=$("stage"),pl=$("play"),bot=$("bot"),i=0,ok=0,marks=[],tm=0;
+var still=window.matchMedia("(prefers-reduced-motion:reduce)").matches,ev=function(n){if(window.rynautCountEvent)window.rynautCountEvent(n)};
+Object.keys(F).forEach(function(k){var a=new Image();a.src="assets/robot/"+k+".webp"});
+function act(n){clearInterval(tm);var c=F[n],f=still?c-1:0,d=1;bot.style.backgroundImage="url(assets/robot/"+n+".webp)";bot.style.backgroundSize=(c*100)+"% 100%";
+  function p(){bot.style.backgroundPosition=(c>1?f/(c-1)*100:0)+"% 0"}p();if(still)return;
+  tm=setInterval(function(){if(f+d>=c||f+d<0){if(!LOOP[n]){clearInterval(tm);return}d=-d}f+=d;p()},LOOP[n]?120:85)}
+function el(h){pl.innerHTML=h}
+function ask(){var q=R[i];st.className="stage";$("stamp").textContent="";$("cubeN").textContent=q.file;act(i?"susp":"wave");if(!i)setTimeout(function(){if(!st.classList.contains("shown"))act("point")},2600);
+  el('<div class="count"><span>Round '+(i+1)+' of '+R.length+'</span><span>'+ok+' right</span></div><h2 id="q" tabindex="-1">'+q.m+', a '+q.file+' GB file, with '+q.len+' ('+q.ctx+' tokens). What happens on a 6 GB card?</h2><div class="btns"><button type="button" data-g="fits">Fits<small>runs at full speed</small></button><button type="button" data-g="crawls">Crawls<small>runs, but slowly</small></button><button type="button" data-g="crashes">Crashes<small>out of memory</small></button></div>')}
+function show(g){var q=R[i],hit=g===q.r;if(!i)ev("home-game-start");if(hit)ok++;marks.push(hit);st.className="stage shown "+q.r;$("stamp").textContent=N[q.r].toUpperCase();act(MOOD[q.r]);
+  var max=15360,gb=(q.need/1024).toFixed(1);
+  el('<div class="count"><span>Round '+(i+1)+' of '+R.length+'</span><span>'+ok+' right</span></div><h2 id="q" tabindex="-1">'+(hit?"You got it. ":"Not this time. ")+"It "+(q.r==="fits"?"fits":q.r)+'.</h2><div class="'+q.r+'"><div class="bar"><div class="fill" id="fill" style="--cut:'+(6144/q.need*100).toFixed(1)+'%"></div><div class="lim"><span>6 GB card</span></div></div></div><div class="stats"><div class="stat"><b>'+(q.calc?"14.2":gb)+' GB</b>'+(q.calc?"asked for, calculated":"used, measured")+'</div>'+(q.sp?'<div class="stat"><b>'+q.sp+'</b>tokens a second</div>':'')+'</div><p class="why">'+q.w+'</p><button type="button" class="go" data-n="1">'+(i+1<R.length?"Next round":"See your score")+'</button>');
+  requestAnimationFrame(function(){requestAnimationFrame(function(){$("fill").style.width=Math.min(100,q.need/max*100)+"%"})});$("q").focus({preventScroll:true})}
+function end(){ev("home-game-done");st.className="stage";$("stamp").textContent="";act(ok>=3?"cheer":"shrug");
+  var t=ok===R.length?"All five. You read the memory, not the file size.":ok>=3?ok+" of 5. Better than trusting the file size.":ok+" of 5. The file size fooled you. That is why we run the tests.";
+  el('<div class="count"><span>Finished</span><span>'+marks.map(function(m){return m?"right":"wrong"}).join(" · ")+'</span></div><h2 id="q" tabindex="-1">'+t+'</h2><p class="why">The file size is only where it starts. The length of the chat and the design of the model decide the rest. Now try it with your own card.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="go" data-c="1">Check my card</button><button type="button" data-s="1" style="padding-inline:22px">Copy my score</button><button type="button" data-r="1" style="padding-inline:22px">Play again</button></div>');$("q").focus({preventScroll:true})}
+pl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var d=b.dataset;
+  if(d.g)show(d.g);else if(d.n){i++;i<R.length?ask():end();if(i<R.length)$("q").focus({preventScroll:true})}else if(d.r){i=ok=0;marks=[];ask()}
+  else if(d.c){ev("home-check-card");$("card").scrollIntoView({behavior:still?"auto":"smooth"})}
+  else if(d.s){var t="I got "+ok+" of 5 on \"Will this AI run on a 6 GB card?\" https://rynaut.github.io/";(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Copied"},function(){b.textContent="Copy was blocked"})}});
+ask();
+})();
+</script>
 </body>
 </html>
