@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Which local AI guide</title>
-<meta name="claude:search" content="A guide to choosing a local AI model, with 3D clay robots that move like stop-motion. The reader picks a computer and a job; the matching robot appears with its memory and files, beside the measured result, start command and limits. In a second scene a robot reads a pile of files and thirty beads show how many tries found the mistake.">
+<meta name="claude:search" content="A guide to choosing a local AI model, with a live 3D robot. The reader picks a computer and a job; the matching robot appears with its memory and files, beside the measured result, start command and limits. In a second scene a robot reads a pile of files and thirty beads show how many tries found the mistake.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0A0E1A;--panel:#121829;--line:#2a3656;--ink:#E8ECF5;--mute:#A9B4CC;--gold:#F5C842;--teal:#00E5FF}
@@ -21,14 +21,14 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-
 @media(max-width:680px){.tool{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style>
-.stage{position:relative;height:clamp(260px,40vw,430px);border-radius:14px 14px 0 0;overflow:hidden;background:#1b2a55}.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
-.tag{position:absolute;left:16px;bottom:14px;background:#0A0E1A;color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:600;max-width:calc(100% - 32px)}
+.stage{position:relative;height:clamp(260px,40vw,430px);border-radius:14px 14px 0 0;overflow:hidden;background:#1f63f5}.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.tag{position:absolute;left:14px;top:12px;background:#0A0E1A;color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:600;max-width:calc(100% - 32px)}
 .nogl .stage{display:none}.stage+.tool{margin-top:0;border-radius:0 0 14px 14px}
 </style>
 <section class="band"><p style="margin:0 0 14px;font-size:14px"><a href="../">&larr; All Rynaut tools</a></p>
 <h1>Which local AI should I use?</h1>
 <p>Choose your computer and your job. Every answer comes from our own runs, with the count shown.</p>
-<div class="stage" style="margin-top:22px"><canvas id="c1" role="img" aria-label="A clay robot standing on blocks that show how much memory the chosen AI needs"></canvas><div class="tag" id="tag1"></div></div>
+<div class="stage" style="margin-top:22px"><canvas id="c1" role="img" aria-label="A robot standing on blocks that show how much memory the chosen AI needs"></canvas><div class="tag" id="tag1"></div></div>
 <div class="tool"><div class="ask">
 <label for="pc">My computer</label><select id="pc"><option value="a">6 GB laptop, 16 GB memory</option><option value="b">8 GB card, 32 GB memory</option><option value="c">16 GB card</option></select>
 <label for="job">My job</label><select id="job"><option value="folder">Check a folder of files</option><option value="one">Check one file</option><option value="sums">Sums and everyday questions</option><option value="code">Write short code</option><option value="agent">Let an AI agent finish a task</option></select>
@@ -47,7 +47,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-
 <section class="band"><h2>Why we say one file at a time</h2>
 <p>We hid one mistake in a pile of files and asked Gemma 4 E4B to find it, 30 times for each pile size. Choose a pile and watch it work. Each bead is one try: green found it, red missed it. The robot acts out a typical try.</p>
 <style>.piles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}.piles button{min-height:74px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;padding:6px 2px}.piles button b{display:block;font-size:19px}.piles button[aria-pressed=true]{background:var(--gold);color:#14100a;border-color:var(--gold)}</style>
-<div class="stage" style="border-radius:14px"><canvas id="c2" role="img" aria-label="A clay robot reads a pile of files one by one. Thirty beads turn green for each try that found the mistake and red for each that missed it"></canvas><div class="tag" id="tag2" style="bottom:auto;top:14px" aria-live="polite"></div></div>
+<div class="stage" style="border-radius:14px"><canvas id="c2" role="img" aria-label="A robot reads a pile of files one by one. Thirty beads turn green for each try that found the mistake and red for each that missed it"></canvas><div class="tag" id="tag2" aria-live="polite"></div></div>
 <div class="piles" id="piles"><button data-n="1" data-f="20">1 file<b>20 of 30</b></button><button data-n="5" data-f="6">5 files<b>6 of 30</b></button><button data-n="10" data-f="1">10 files<b>1 of 30</b></button><button data-n="20" data-f="0">20 files<b>0 of 30</b></button><button data-n="40" data-f="0">40 files<b>0 of 30</b></button></div>
 <p>In a separate test with 40 files and three mistakes, Gemma found 0 of 60 and Qwen 4 35B found 59 of 60.</p></section>
 <section class="band" style="background:var(--panel)"><h2>Start in two steps</h2>
@@ -60,24 +60,26 @@ If you find none, say "none found". Do not guess.
 
 [paste one file here]</pre>
 <button id="cp" style="min-height:46px;padding:0 20px;border:0;border-radius:8px;background:var(--teal);color:#0A0E1A;font:600 16px Inter,sans-serif;cursor:pointer">Copy the prompt</button> <span id="ok" role="status"></span></section>
-<section class="band"><h2>Limits</h2><p>These are our own test files and a few models, in compressed versions, on rented 16 GB cards. For the smaller cards we limited how much memory Qwen 4 could use. Most exam scores used our older settings. We are running those again with each maker’s settings and will update this page. Last updated 30 December 2026.</p></section>
-<script src="three.min.js"></script>
-<script src="rynaut-clay.js"></script>
+<section class="band"><h2>Limits</h2><p>These are our own test files and a few models, in compressed versions, on rented 16 GB cards. For the smaller cards we limited how much memory Qwen 4 could use. Gemma 4 E4B and gpt-oss 20B now use the settings their makers advise. Qwen 4 took a different exam, and we are testing it again. Last updated 30 December 2026.</p></section>
+<script src="rynaut-3d.js"></script>
 <script>{
-// Both scenes come from the shared library rynaut-clay.js
-const st1=window.RynautClay&&RynautClay.stage(document.getElementById('c1'),{cam:{x:.2,y:3.4,z:9.6,look:[.4,1.5,0],wide:4.6}}),st2=window.RynautClay&&RynautClay.stage(document.getElementById('c2'),{cam:{x:0,y:3.1,z:8.3,look:[0,1.2,0],wide:4.1}});
-const one1=st1&&{set(k,job){st1.clear();const q=k==='q',o=k==='o',Y=0xf5c842;
-  if(q){st1.block(1.7,.5,Y,-2.75);st1.block(1.2,.48,Y,-2.75,.5);st1.block(1.75,1,0x19cfe6,-.98)}else st1.block(o?2.6:1.9,o?1:.36,Y,-1.9);
-  const b=st1.robot({x:q?-1.75:-1.9,y:q?.98:o?.98:.34,z:-.1,size:q?1.12:o?.98:.84});b.to({hop:.7},0,0);b.to({hop:0},.05,.25);b.to({sq:.84},.3,.08);b.to({sq:1},.4,.12);let t=b.wave(.6);b.look(.9,-.3,t);
-  if(job==='folder'){if(q){const L=st1.pile(40,{x:1.7});b.read(t+.2,2.2);L.forEach((m,i)=>i===22&&st1.to(m,{col:0x4ade80,x:2.0},t+2.5,.3));b.cheer(t+2.6,2)}
-    else{const L=st1.pile(1,{x:.75,z:.9}),W=st1.pile(12,{x:2.75});b.read(t+.2,1.8);st1.to(L[0],{col:0x9ff0bb},t+2,0);b.aha(t+2);b.rest(t+2.6);b.point(1,t+3)}}
-  else if(job==='one'){const L=st1.pile(1,{x:1.3,z:.7});b.read(t+.2,1.8);st1.to(L[0],{col:0x9ff0bb},t+2,0);b.cheer(t+2,2)}
-  else if(job==='sums'){const u=[st1.shape('plus',{x:1.1,y:.95,col:0xff8a5c}),st1.shape('equals',{x:2.9,y:.95,col:0x19cfe6})];u.forEach((m,i)=>{st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1.15},t+i*.4,.2);st1.to(m,{sc:1},t+.2+i*.4,.12)});b.aha(t+.9)}
-  else if(job==='code'){['less','slash','more'].forEach((n,i)=>{const m=st1.shape(n,{x:1+i*.95,y:1.05,col:i===1?0xf4ead6:0x8f7bff});st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1.15},t+i*.3,.2);st1.to(m,{sc:1},t+.2+i*.3,.12)});b.aha(t+1.1)}
-  else{const L=st1.pile(1,{x:1.7,z:.7}),m=st1.shape('tick',{x:1.7,y:1.35,col:0x4ade80}),x=st1.shape('cross',{x:1.7,y:1.35,col:0xff4d4d});st1.to(x,{sc:.01},0,0);st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1},t,.25);b.cheer(t+.1,1);st1.to(m,{sc:.01},t+1.7,.12);st1.to(x,{sc:1},t+1.8,.2);st1.to(L[0],{col:0xff9a9a},t+1.8,0);b.scratch(t+1.9);b.shrug(t+3.2)}
+// Both scenes come from the shared library rynaut-3d.js (Rynaut 3D 2.0)
+let one1=null,one2=null,st1=null,st2=null;const X=window.Rynaut3D;
+const start3D=()=>{st1=X.stage(document.getElementById('c1'),{cam:{x:.25,y:2.9,z:10.6,look:[.2,1.6,0],wide:7.3}});st2=X.stage(document.getElementById('c2'),{cam:{x:0,y:3.9,z:12.6,look:[.15,1.35,0],wide:7.6}});if(!st1||!st2)throw 0;
+one1={set(k,job){st1.clear();const C=X.COL,q=k==='q',o=k==='o';
+  if(q){st1.block(1.75,.95,0xffd23f,-2.72,0,-.1,'5 GB');st1.block(1.95,.95,C.cyan,-.84,0,-.1,'12 GB')}else st1.block(o?2.9:2.2,o?.95:.5,0xffd23f,-1.9,0,-.1,o?'12 GB':'3.8 GB');
+  const b=st1.robot({x:q?-1.8:-1.9,y:q?.95:o?.95:.5,z:-.1,size:q?1:o?.95:.88});b.to({hop:.9},0,0);b.to({hop:0},.05,.3,'in');b.to({sq:.82},.35,.08);b.to({sq:1},.43,.4,'spring');let t=b.wave(.7);b.to({turn:.38},t,.35);b.look(.5,-.25,t);
+  const pop=(m,a)=>{st1.to(m,{sc:.001},0,0);st1.to(m,{sc:1},a,.5,'spring')};
+  if(job==='folder'){if(q){const L=st1.pile(40,{x:1.75});b.read(t+.2,2.2);L.forEach((m,i)=>i===22&&st1.to(m,{col:0x5cf0a0,x:2.3},t+2.5,.35,'back'));b.cheer(t+2.6,2);b.proud(t+4.3)}
+    else{const L=st1.pile(1,{x:.75,z:1.1}),W=st1.pile(12,{x:2.75});b.read(t+.2,1.8);st1.to(L[0],{col:0x5cf0a0},t+2,.15);b.aha(t+2);b.rest(t+2.9);b.point(1,t+3.5)}}
+  else if(job==='one'){const L=st1.pile(1,{x:1.3,z:.8});b.read(t+.2,1.8);st1.to(L[0],{col:0x5cf0a0},t+2,.15);b.cheer(t+2,2);b.proud(t+3.7)}
+  else if(job==='sums'){['plus','equals'].forEach((n,i)=>pop(st1.shape(n,{x:1+i*1.8,y:1.1,col:i?C.cyan:C.orange}),t+i*.4));b.aha(t+.9);b.proud(t+1.9)}
+  else if(job==='code'){['less','slash','more'].forEach((n,i)=>pop(st1.shape(n,{x:.85+i*1.05,y:1.15,col:i===1?C.cream:C.violet}),t+i*.3));b.aha(t+1.1);b.proud(t+2.1)}
+  else{const L=st1.pile(1,{x:1.7,z:.7}),m=st1.shape('tick',{x:1.7,y:1.5,col:C.green}),x=st1.shape('cross',{x:1.7,y:1.5,col:C.red});pop(m,t);st1.to(x,{sc:.001},0,0);b.cheer(t+.1,1);b.proud(t+1);st1.to(m,{sc:.001},t+2,.15);st1.to(x,{sc:1},t+2.15,.5,'spring');st1.to(L[0],{col:0xff7a6a},t+2.15,.15);b.shocked(t+2.2);b.rest(t+3.2);b.scratch(t+3.7);b.shrug(t+5)}
   st1.play()}};
-const one2=st2&&{pile(n,f){RynautClay.acts.pile(st2,n,f,30)}};
-if(!one1||!one2)document.documentElement.classList.add('nogl');
+one2={pile(n,f){X.acts.pile(st2,n,f,30)}}};
+const no3D=()=>{one1=one2=null;document.documentElement.classList.add('nogl')};
+
 
 const $=i=>document.getElementById(i),G='Gemma 4 E4B',Q='Qwen 4 35B, 2-bit',O='gpt-oss 20B';
 const sc='Use a small script to check numbers. The small model never noticed an impossible port number, even in a file on its own.';
@@ -86,20 +88,21 @@ const agent=[G+', plus a checking script','Let it work, then let a script check 
 const one=[G,'Paste one file per chat and ask for the exact wrong line.','Alone with one broken file, it found 39 of 60 mistakes: all 20 negative numbers, 19 of 20 times the code took tax off instead of adding it, 0 of 20 impossible ports.',sc];
 const A={
 a:{folder:[G+', one file at a time','Open a new chat for each file. Never paste the whole folder.','With one file it found the mistake in 20 of 30 tries. With 20 files, 0 of 30.',sc],one,
-sums:[G,'Leave thinking on and ask for a final answer line.','29 to 31 of 35 basic questions right, in three tries.','On our 20 hard questions it got 10 to 12 right.'],
-code:[G,'Ask for one short function, then run it before you use it.','6 to 8 of 10 short functions passed our tests.','On 8 harder functions it passed only 1 or 2.'],agent},
+sums:[G,'Leave thinking on and ask for a final answer line.','29 of 35 basic questions right.','On our 20 hard questions it got 14 right, in each of three tries.'],
+code:[G,'Ask for one short function, then run it before you use it.','6 of 10 short functions passed our tests.','On 8 harder functions it passed only 3 or 4.'],agent},
 b:{folder:folderBig(38),one,
 sums:[Q,'Use the start line below with the 8 GB setting.','17 to 18 of 20 on a general exam, in three tries.','This was a different exam from the other models, so do not compare the scores directly.'],
-code:[G,'Ask for one short function, then run it before you use it.','6 to 8 of 10 short functions passed our tests.','We have not run Qwen 4 on the same code tests yet.'],agent},
+code:[G,'Ask for one short function, then run it before you use it.','6 of 10 short functions passed our tests.','We have not run Qwen 4 on the same code tests yet.'],agent},
 c:{folder:folderBig(43),one,
-sums:[O,'The normal start line is enough.','33 to 34 of 35 basic questions right, in three tries.','It uses about 12 GB of the card.'],
-code:[O,'Ask for one function at a time and run it before you use it.','8 to 9 of 10 short functions passed. On 8 hard ones it passed 4 to 7, over four tries.','Its hard scores moved a lot between tries, so always run the code.'],agent}};
+sums:[O,'The normal start line is enough.','33 of 35 basic questions right. On 20 hard ones, 15 to 19 in three tries.','It uses about 12 GB of the card.'],
+code:[O,'Ask for one function at a time and run it before you use it.','8 of 10 short functions passed. On 8 hard ones it passed 5 to 7, over four tries.','Its hard scores moved a lot between tries, so always run the code.'],agent}};
 const C={[G]:'llama-server -hf unsloth/gemma-4-E4B-it-GGUF:Q4_K_M',[O]:'llama-server -hf ggml-org/gpt-oss-20b-GGUF',
 b:'llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS --cpu-moe --moe-cache-mib 4096',c:'llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS --cpu-moe --moe-cache-mib 10240'};
 const show=()=>{const p=$('pc').value,r=A[p][$('job').value];['m','h','e','w'].forEach((k,i)=>$(k).textContent=r[i]);$('cmd').textContent=r[0]===Q?C[p]:r[0]===O?C[O]:C[G];const k=r[0]===Q?'q':r[0]===O?'o':'g';$('tag1').textContent={g:'Gemma 4 E4B: 3.8 GB on the card',o:'gpt-oss 20B: 12 GB on the card',q:'Qwen 4 35B: part on the card, 12 GB in memory'}[k];one1&&one1.set(k,$('job').value)};
-$('pc').onchange=$('job').onchange=show;show();
+$('pc').onchange=$('job').onchange=show;
 const pile=b=>{document.querySelectorAll('#piles button').forEach(x=>x.setAttribute('aria-pressed',x===b));const n=+b.dataset.n,f=+b.dataset.f;$('tag2').textContent='Gemma, '+n+(n>1?' files':' file')+' at once: found '+f+' of 30';one2&&one2.pile(n,f)};
-document.querySelectorAll('#piles button').forEach(b=>b.onclick=()=>pile(b));pile(document.querySelector('#piles button'));
+document.querySelectorAll('#piles button').forEach(b=>b.onclick=()=>pile(b));const first=()=>{show();pile(document.querySelector('#piles button[aria-pressed=true]')||document.querySelector('#piles button'))};
+first();if(X)X.ready.then(()=>{try{start3D()}catch(e){no3D()}first()},no3D);else no3D();
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('pr').textContent);$('ok').textContent='Copied.'}catch(e){$('ok').textContent='Select the text and copy it.'}};
 }</script>
 <script src="../assets/counter.js" defer></script>
