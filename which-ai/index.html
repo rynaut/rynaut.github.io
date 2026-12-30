@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Which local AI guide</title>
-<meta name="claude:search" content="A guide to choosing a local AI model, with 3D clay robots that move like stop-motion. The reader picks a computer and a job; the matching robot appears with its memory and files, beside the measured result, start command and limits. A second scene lets the reader grow a pile of files and see how many mistakes were found.">
+<meta name="claude:search" content="A guide to choosing a local AI model, with 3D clay robots that move like stop-motion. The reader picks a computer and a job; the matching robot appears with its memory and files, beside the measured result, start command and limits. In a second scene a robot reads a pile of files and thirty beads show how many tries found the mistake.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0A0E1A;--panel:#121829;--line:#2a3656;--ink:#E8ECF5;--mute:#A9B4CC;--gold:#F5C842;--teal:#00E5FF}
@@ -45,9 +45,9 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-
 <div class="row"><b>Large: Qwen 4 35B, 2-bit</b><div class="track"><span class="g" style="width:29%">5 GB +</span><span class="t" style="width:68%">about 12 GB</span></div></div>
 <p class="mute">Qwen 4 can share its work between the card and ordinary memory. That is why it runs on a small card, but only if the computer has enough memory. We measured it on a machine with 30 GB.</p></section>
 <section class="band"><h2>Why we say one file at a time</h2>
-<p>We hid one mistake in a pile of files and asked Gemma 4 E4B to find it, 30 times for each pile size. Choose a pile.</p>
+<p>We hid one mistake in a pile of files and asked Gemma 4 E4B to find it, 30 times for each pile size. Choose a pile and watch it work. Each bead is one try: green found it, red missed it. The robot acts out a typical try.</p>
 <style>.piles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}.piles button{min-height:74px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;padding:6px 2px}.piles button b{display:block;font-size:19px}.piles button[aria-pressed=true]{background:var(--gold);color:#14100a;border-color:var(--gold)}</style>
-<div class="stage" style="border-radius:14px"><canvas id="c2" role="img" aria-label="A clay robot beside a pile of files that grows"></canvas><div class="tag" id="tag2" aria-live="polite"></div></div>
+<div class="stage" style="border-radius:14px"><canvas id="c2" role="img" aria-label="A clay robot reads a pile of files one by one. Thirty beads turn green for each try that found the mistake and red for each that missed it"></canvas><div class="tag" id="tag2" style="bottom:auto;top:14px" aria-live="polite"></div></div>
 <div class="piles" id="piles"><button data-n="1" data-f="20">1 file<b>20 of 30</b></button><button data-n="5" data-f="6">5 files<b>6 of 30</b></button><button data-n="10" data-f="1">10 files<b>1 of 30</b></button><button data-n="20" data-f="0">20 files<b>0 of 30</b></button><button data-n="40" data-f="0">40 files<b>0 of 30</b></button></div>
 <p>In a separate test with 40 files and three mistakes, Gemma found 0 of 60 and Qwen 4 35B found 59 of 60.</p></section>
 <section class="band" style="background:var(--panel)"><h2>Start in two steps</h2>
@@ -62,75 +62,21 @@ If you find none, say "none found". Do not guess.
 <button id="cp" style="min-height:46px;padding:0 20px;border:0;border-radius:8px;background:var(--teal);color:#0A0E1A;font:600 16px Inter,sans-serif;cursor:pointer">Copy the prompt</button> <span id="ok" role="status"></span></section>
 <section class="band"><h2>Limits</h2><p>These are our own test files and a few models, in compressed versions, on rented 16 GB cards. For the smaller cards we limited how much memory Qwen 4 could use. Most exam scores used our older settings. We are running those again with each maker’s settings and will update this page. Last updated 30 December 2026.</p></section>
 <script src="three.min.js"></script>
+<script src="rynaut-clay.js"></script>
 <script>{
-// Clay stage: lumpy meshes, two shapes per mesh swapped 8 times a second, like stop-motion.
-function clay(cv){
-  const T=window.THREE;if(!T)return null;
-  let R;try{R=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){return null}
-  R.outputEncoding=T.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.setPixelRatio(Math.min(devicePixelRatio||1,2));
-  const S=new T.Scene();const sky=new T.Color(0x1b2a55).convertSRGBToLinear();S.background=new T.Color(0x1b2a55);S.fog=new T.Fog(sky,12,21);
-  const cam=new T.PerspectiveCamera(32,2,.1,50);
-  S.add(new T.HemisphereLight(0xdfe8ff,0x4a3a58,.8));
-  const key=new T.DirectionalLight(0xfff0d8,1.15);key.position.set(-4,7,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=5;key.shadow.bias=-.002;
-  Object.assign(key.shadow.camera,{left:-7,right:7,top:6,bottom:-4});S.add(key);
-  const rim=new T.DirectionalLight(0x00e5ff,.45);rim.position.set(5,3,-5);S.add(rim);
-  // thumbprint texture
-  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#808080';g.fillRect(0,0,256,256);
-  let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
-  for(let i=0;i<26;i++){const x=rnd()*256,y=rnd()*256,a=rnd()*6;for(let k=2;k<9;k++){g.strokeStyle=k%2?'rgba(60,60,60,.32)':'rgba(200,200,200,.32)';g.lineWidth=1.6;g.beginPath();g.ellipse(x,y,k*3.2,k*4.6,a,0,6.3);g.stroke()}}
-  const bump=new T.CanvasTexture(c);bump.wrapS=bump.wrapT=T.RepeatWrapping;
-  const mats={},mat=h=>mats[h]||(mats[h]=new T.MeshStandardMaterial({color:new T.Color(h).convertSRGBToLinear(),roughness:.82,bumpMap:bump,bumpScale:.03}));
-  const all=[];
-  const lump=(geo,amt,k)=>{const q=geo.clone(),p=q.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=Math.sin(x*5.1+k*2.3)+Math.sin(y*6.3+k*1.7+1)+Math.sin(z*5.7+k*3.1+2),m=amt*n/3;p.setXYZ(i,x+m*Math.sign(x||1),y+m*.6,z+m*Math.sign(z||1))}q.computeVertexNormals();return q};
-  const add=(par,geo,col,x,y,z,amt=.03)=>{const a=lump(geo,amt,all.length%7),b=lump(geo,amt,all.length%7+.35),m=new T.Mesh(a,mat(col));m.userData={a,b};m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;par.add(m);all.push(m);return m};
-  const box=(w,h,d,r)=>{const q=new T.BoxGeometry(w,h,d,9,Math.max(3,Math.round(h*6)),9),p=q.attributes.position,v=new T.Vector3(),n=new T.Vector3(),cl=(a,l)=>Math.max(-l,Math.min(l,a));for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);n.set(cl(v.x,w/2-r),cl(v.y,h/2-r),cl(v.z,d/2-r));v.sub(n);if(v.lengthSq())v.normalize().multiplyScalar(r);v.add(n);p.setXYZ(i,v.x,v.y,v.z)}return q};
-  const ball=(r)=>new T.SphereGeometry(r,26,20),rod=(r,h)=>new T.CylinderGeometry(r,r,h,14,4);
-  const floor=add(S,new T.CylinderGeometry(9,9,.5,60,2),0x34457e,0,-.27,0,.02);floor.castShadow=false;floor.rotation.y=Math.PI;
-  // robot host
-  const bot=new T.Group();S.add(bot);
-  const body=add(bot,box(1.7,1.5,1.3,.38),0xf5b92e,0,1.25,0,.03);
-  add(bot,ball(.56),0x151b30,0,1.3,.5,.01).scale.z=.55;
-  const iris=add(bot,ball(.33),0x3cc9f2,0,1.3,.76,.01);iris.scale.z=.4;
-  const pup=add(bot,ball(.15),0x0a0e1a,0,1.3,.89,.005);pup.scale.z=.4;add(bot,ball(.06),0xffffff,-.1,1.42,.95,0);
-  const lid=add(bot,new T.SphereGeometry(.62,26,14,0,6.284,0,1.55),0xf5b92e,0,1.3,.5,.01);
-  add(bot,rod(.05,.5),0x6b7899,.25,2.2,0,.01);const tip=add(bot,ball(.15),0xff5d5d,.25,2.5,0,.01);
-  const arms=[-1,1].map(q=>{const a=new T.Group();a.position.set(q*.86,1.35,0);add(a,rod(.09,.75),0x39456b,q*.12,-.34,.1,.01).rotation.z=q*.3;add(a,ball(.2),0xf5b92e,q*.24,-.74,.14,.02);bot.add(a);return a});
-  [-1,1].forEach(q=>add(bot,box(.55,.32,.75,.14),0x39456b,q*.45,.3,.1,.02));
-  const slabs=new T.Group(),props=new T.Group();S.add(slabs,props);
-  const wipe=q=>{while(q.children.length){const m=q.children[0];q.remove(m);m.traverse(o=>{if(o.geometry){o.userData.a.dispose();o.userData.b.dispose();const i=all.indexOf(o);if(i>=0)all.splice(i,1)}})}};
-  const sheet=(par,x,y,z,col,h)=>{const m=add(par,box(1.35,h,1.7,Math.min(.045,h/2.2)),col,x,y,z,.012);m.rotation.y=(rnd()-.5)*.22;return m};
-  const stack=(n,bug,x,ok)=>{const h=n>12?.075:.12;for(let i=0;i<n;i++)sheet(props,x,.05+h*(i+.5),.35,i===bug?(ok?0x4ade80:0xff5d5d):(i%2?0xf4ead6:0xe2d3b6),h*.9);return h*n};
-  const tick=(x,y,z,col)=>{const a=add(props,box(.22,.75,.22,.1),col,x-.22,y-.16,z,.02);a.rotation.z=.8;const b=add(props,box(.22,1.35,.22,.1),col,x+.32,y+.08,z,.02);b.rotation.z=-.6};
-  let size=1,want=1,mood=1,pop=0,wave=0,px=0;
-  const slab=(w,h,col,x)=>add(slabs,box(w,h,2.1,.14),col,x,h/2,-.1,.03);
-  const place=(sz,x,y)=>{want=sz;pop=6;bot.position.set(x,y,-.1)};
-  const api={
-    set(k,job){wipe(slabs);wipe(props);const q=k==='q',o=k==='o';
-      slab(q?1.7:o?2.6:1.9,q?.5:o?1.0:.36,0xf5c842,q?-2.75:-1.9);if(q)slab(1.75,1.0,0x19cfe6,-.98);
-      place(q?1.22:o?1.02:.86,q?-1.75:-1.9,q?.98:o?.98:.34);if(q)slab(1.2,.48,0xf5c842,-2.75).position.y=.74;
-      mood=1;wave=1;
-      if(job==='folder'){if(q){stack(40,22,1.6,true)}else{sheet(props,1.0,.12,.9,0x9ff0bb,.13);stack(12,-1,2.9)}}
-      else if(job==='one')sheet(props,1.4,.14,.7,0x9ff0bb,.16);
-      else if(job==='sums'){const c1=0xff8a5c;add(props,box(.28,1.3,.28,.12),c1,1.1,.9,.3);add(props,box(1.3,.28,.28,.12),c1,1.1,.9,.3);add(props,box(1.1,.26,.28,.12),0x19cfe6,2.9,1.15,.3);add(props,box(1.1,.26,.28,.12),0x19cfe6,2.9,.62,.3)}
-      else if(job==='code'){[-1,1].forEach(v=>{const x=2+v*.85;add(props,box(.26,.95,.28,.12),0x8f7bff,x+v*.18,1.35,.3).rotation.z=v*.7;add(props,box(.26,.95,.28,.12),0x8f7bff,x+v*.18,.72,.3).rotation.z=-v*.7});add(props,box(.2,1.3,.24,.09),0xf4ead6,2,1.03,.3).rotation.z=-.3}
-      else{sheet(props,1.7,.14,.7,0xf4ead6,.16);tick(2,1.15,.3,0x4ade80)}
-      go()},
-    pile(n,f){wipe(slabs);wipe(props);place(.95,-1.6,0);mood=f>10?1:f>3?.72:.5;wave=f>10?1:0;stack(n,Math.floor(n*.6),1.7,f>10);go()}};
-  let n=0,seen=false,last=0;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const frame=()=>{n++;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(cv.width!==Math.round(w*R.getPixelRatio())||cv.height!==Math.round(h*R.getPixelRatio()))R.setSize(w,h,false);
-    cam.aspect=w/h;cam.position.set(px*1.4,3.4,w/h<1.5?12.6:10.4);cam.lookAt(w/h<1.5?.3:.55,w/h<1.5?1.15:1.6,0);cam.updateProjectionMatrix();
-    size+=(want-size)*.5;if(calm)size=want;const sq=pop>0?1+Math.sin(pop*1.3)*.09:1;if(pop>0)pop--;
-    bot.scale.set(size/Math.sqrt(sq),size*sq,size/Math.sqrt(sq));
-    if(!calm){all.forEach((m,i)=>{m.geometry=(n+i)%2?m.userData.a:m.userData.b});bot.rotation.z=[0,.014,0,-.014][n%4];bot.rotation.y=.28+Math.sin(n*.16)*.12;arms[1].rotation.z=wave?1.9+[0,.3,.5,.3][n%4]:0;tip.scale.setScalar(n%6<3?1:1.18);const l=Math.sin(n*.13)*.08;iris.position.x=l;pup.position.x=l*1.4;pup.position.y=mood<.9?1.2:1.3}
-    else{bot.rotation.y=.28;arms[1].rotation.z=wave?1.9:0}
-    const blink=!calm&&n%34<2;lid.rotation.x=blink?1.2:-.75+(1-mood)*1.15;R.render(S,cam)};
-  const go=()=>{if(calm){pop=0;size=want;frame()}};
-  const loop=t=>{if(!seen)return;if(t-last>115){last=t;frame()}requestAnimationFrame(loop)};
-  new IntersectionObserver(e=>{const v=e[0].isIntersecting;if(v&&!seen){seen=true;if(calm)frame();else requestAnimationFrame(loop)}else if(!v)seen=false}).observe(cv);
-  const rs=new ResizeObserver(()=>frame());rs.observe(cv);
-  cv.addEventListener('pointermove',e=>{const b=cv.getBoundingClientRect();px=((e.clientX-b.left)/b.width-.5)*2;if(calm)frame()});
-  return api}
-let one1=null,one2=null;try{one1=clay(document.getElementById('c1'));one2=clay(document.getElementById('c2'))}catch(e){one1=one2=null}
+// Both scenes come from the shared library rynaut-clay.js
+const st1=window.RynautClay&&RynautClay.stage(document.getElementById('c1'),{cam:{x:.2,y:3.4,z:9.6,look:[.4,1.5,0],wide:4.6}}),st2=window.RynautClay&&RynautClay.stage(document.getElementById('c2'),{cam:{x:0,y:3.1,z:8.3,look:[0,1.2,0],wide:4.1}});
+const one1=st1&&{set(k,job){st1.clear();const q=k==='q',o=k==='o',Y=0xf5c842;
+  if(q){st1.block(1.7,.5,Y,-2.75);st1.block(1.2,.48,Y,-2.75,.5);st1.block(1.75,1,0x19cfe6,-.98)}else st1.block(o?2.6:1.9,o?1:.36,Y,-1.9);
+  const b=st1.robot({x:q?-1.75:-1.9,y:q?.98:o?.98:.34,z:-.1,size:q?1.12:o?.98:.84});b.to({hop:.7},0,0);b.to({hop:0},.05,.25);b.to({sq:.84},.3,.08);b.to({sq:1},.4,.12);let t=b.wave(.6);b.look(.9,-.3,t);
+  if(job==='folder'){if(q){const L=st1.pile(40,{x:1.7});b.read(t+.2,2.2);L.forEach((m,i)=>i===22&&st1.to(m,{col:0x4ade80,x:2.0},t+2.5,.3));b.cheer(t+2.6,2)}
+    else{const L=st1.pile(1,{x:.75,z:.9}),W=st1.pile(12,{x:2.75});b.read(t+.2,1.8);st1.to(L[0],{col:0x9ff0bb},t+2,0);b.aha(t+2);b.rest(t+2.6);b.point(1,t+3)}}
+  else if(job==='one'){const L=st1.pile(1,{x:1.3,z:.7});b.read(t+.2,1.8);st1.to(L[0],{col:0x9ff0bb},t+2,0);b.cheer(t+2,2)}
+  else if(job==='sums'){const u=[st1.shape('plus',{x:1.1,y:.95,col:0xff8a5c}),st1.shape('equals',{x:2.9,y:.95,col:0x19cfe6})];u.forEach((m,i)=>{st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1.15},t+i*.4,.2);st1.to(m,{sc:1},t+.2+i*.4,.12)});b.aha(t+.9)}
+  else if(job==='code'){['less','slash','more'].forEach((n,i)=>{const m=st1.shape(n,{x:1+i*.95,y:1.05,col:i===1?0xf4ead6:0x8f7bff});st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1.15},t+i*.3,.2);st1.to(m,{sc:1},t+.2+i*.3,.12)});b.aha(t+1.1)}
+  else{const L=st1.pile(1,{x:1.7,z:.7}),m=st1.shape('tick',{x:1.7,y:1.35,col:0x4ade80}),x=st1.shape('cross',{x:1.7,y:1.35,col:0xff4d4d});st1.to(x,{sc:.01},0,0);st1.to(m,{sc:.01},0,0);st1.to(m,{sc:1},t,.25);b.cheer(t+.1,1);st1.to(m,{sc:.01},t+1.7,.12);st1.to(x,{sc:1},t+1.8,.2);st1.to(L[0],{col:0xff9a9a},t+1.8,0);b.scratch(t+1.9);b.shrug(t+3.2)}
+  st1.play()}};
+const one2=st2&&{pile(n,f){RynautClay.acts.pile(st2,n,f,30)}};
 if(!one1||!one2)document.documentElement.classList.add('nogl');
 
 const $=i=>document.getElementById(i),G='Gemma 4 E4B',Q='Qwen 4 35B, 2-bit',O='gpt-oss 20B';
@@ -152,7 +98,7 @@ const C={[G]:'llama-server -hf unsloth/gemma-4-E4B-it-GGUF:Q4_K_M',[O]:'llama-se
 b:'llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS --cpu-moe --moe-cache-mib 4096',c:'llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS --cpu-moe --moe-cache-mib 10240'};
 const show=()=>{const p=$('pc').value,r=A[p][$('job').value];['m','h','e','w'].forEach((k,i)=>$(k).textContent=r[i]);$('cmd').textContent=r[0]===Q?C[p]:r[0]===O?C[O]:C[G];const k=r[0]===Q?'q':r[0]===O?'o':'g';$('tag1').textContent={g:'Gemma 4 E4B: 3.8 GB on the card',o:'gpt-oss 20B: 12 GB on the card',q:'Qwen 4 35B: part on the card, 12 GB in memory'}[k];one1&&one1.set(k,$('job').value)};
 $('pc').onchange=$('job').onchange=show;show();
-const pile=b=>{document.querySelectorAll('#piles button').forEach(x=>x.setAttribute('aria-pressed',x===b));const n=+b.dataset.n,f=+b.dataset.f;$('tag2').textContent=n+(n>1?' files':' file')+': found '+f+' of 30';one2&&one2.pile(n,f)};
+const pile=b=>{document.querySelectorAll('#piles button').forEach(x=>x.setAttribute('aria-pressed',x===b));const n=+b.dataset.n,f=+b.dataset.f;$('tag2').textContent='Gemma, '+n+(n>1?' files':' file')+' at once: found '+f+' of 30';one2&&one2.pile(n,f)};
 document.querySelectorAll('#piles button').forEach(b=>b.onclick=()=>pile(b));pile(document.querySelector('#piles button'));
 $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('pr').textContent);$('ok').textContent='Copied.'}catch(e){$('ok').textContent='Select the text and copy it.'}};
 }</script>
